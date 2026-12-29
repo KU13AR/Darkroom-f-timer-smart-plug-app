@@ -1,0 +1,5 @@
+<!-- The plug speaks plain HTTP and domain rules cannot express IP ranges.
+     PrivateIpv4 restricts every request to private addresses in code. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

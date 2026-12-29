@@ -1,0 +1,13 @@
+<resources>
+    <style name="Theme.Darkroom" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/darkroom_black</item>
+        <item name="android:colorBackground">@color/darkroom_black</item>
+        <item name="android:colorPrimary">@color/darkroom_black</item>
+        <item name="android:colorPrimaryDark">@color/darkroom_black</item>
+        <item name="android:colorAccent">@color/darkroom_red</item>
+        <item name="android:statusBarColor">@color/darkroom_black</item>
+        <item name="android:navigationBarColor">@color/darkroom_black</item>
+        <item name="android:windowContentTransitions">false</item>
+        <item name="android:windowFullscreen">true</item>
+    </style>
+</resources>

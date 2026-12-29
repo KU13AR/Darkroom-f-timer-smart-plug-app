@@ -1,0 +1,111 @@
+package cz.kubav.darkroomtimer.ui.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.min
+import cz.kubav.darkroomtimer.ui.theme.Darkroom
+
+/**
+ * The only way to type anything. [hint] shows the previous value and the allowed range.
+ * SET stays disabled until [isValid]; it repeats the value it is about to store.
+ */
+@Composable
+fun DarkroomKeypad(
+    title: String,
+    unit: String,
+    hint: String,
+    maxLength: Int,
+    isValid: (String) -> Boolean,
+    onConfirm: (String) -> Unit,
+    onDismiss: () -> Unit,
+    initial: String = "",
+    signed: Boolean = false,
+    maxPoints: Int = 1,
+    format: (String) -> String = { it.replace('-', '−') },
+) {
+    var text by remember { mutableStateOf(initial) }
+    val valid = isValid(text)
+    val suffix = if (unit.isEmpty()) "" else " $unit"
+    val shown = format(text)
+
+    fun press(key: String) {
+        text = when (key) {
+            "DEL" -> text.dropLast(1)
+            "±" -> if (text.startsWith("-")) text.drop(1) else "-$text"
+            "." -> if (text.count { it == '.' } < maxPoints) (text + key).take(maxLength) else text
+            else -> (text + key).take(maxLength)
+        }
+    }
+
+    Column(
+        Modifier.fillMaxSize().background(Darkroom.Black).blockTouches(),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Box(Modifier.fillMaxWidth().height(56.dp), contentAlignment = Alignment.Center) {
+            Label(title, 20.dp, color = Darkroom.Dim)
+            DarkroomButton(
+                "CLR", 16.dp, { text = "" },
+                Modifier.align(Alignment.CenterEnd).width(80.dp).height(48.dp),
+            )
+        }
+        BoxWithConstraints(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+            val chars = maxOf(shown.length, 4)
+            val size = min(maxHeight * 0.75f, maxWidth / (0.58f * chars + 0.35f))
+            Row {
+                Label(shown.ifEmpty { "–" }, size, Modifier.alignByBaseline())
+                if (unit == "s") {
+                    Label(unit, size * 0.4f, Modifier.alignByBaseline().padding(start = 6.dp))
+                }
+            }
+        }
+        Box(Modifier.fillMaxWidth().height(2.dp).background(Darkroom.Red))
+        val warn = text.isNotEmpty() && !valid
+        Label(
+            hint, 16.dp, Modifier.fillMaxWidth(),
+            if (warn) Darkroom.Red else Darkroom.Dim, TextAlign.Center,
+        )
+        val corner = if (signed) "±" else if (maxPoints == 0) "00" else "."
+        listOf("123", "456", "789").map { row -> row.map { it.toString() } }
+            .plusElement(listOf(corner, "0", "DEL"))
+            .forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    row.forEach { key ->
+                        DarkroomButton(
+                            key, if (key == "DEL") 24.dp else 34.dp, { press(key) },
+                            Modifier.weight(1f).height(72.dp),
+                        )
+                    }
+                }
+            }
+        Row(
+            Modifier.padding(top = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            DarkroomButton("CANCEL", 18.dp, onDismiss, Modifier.weight(1f).height(96.dp))
+            DarkroomButton(
+                if (valid) "SET $shown$suffix" else "SET",
+                if (maxLength > 8) 19.dp else 28.dp,
+                { onConfirm(text) },
+                Modifier.weight(2f).height(96.dp), filled = true, enabled = valid,
+            )
+        }
+    }
+}

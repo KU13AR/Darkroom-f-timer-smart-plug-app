@@ -1,0 +1,361 @@
+package cz.kubav.darkroomtimer.ui
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import cz.kubav.darkroomtimer.AppContainer
+import cz.kubav.darkroomtimer.core.ClockTime
+import cz.kubav.darkroomtimer.core.ExposureTiming
+import cz.kubav.darkroomtimer.core.FStop
+import cz.kubav.darkroomtimer.core.StopStep
+import cz.kubav.darkroomtimer.core.StripSetup
+import cz.kubav.darkroomtimer.core.StripTest
+import cz.kubav.darkroomtimer.engine.DevState
+import cz.kubav.darkroomtimer.engine.EnlargerState
+import cz.kubav.darkroomtimer.engine.Phase
+import cz.kubav.darkroomtimer.plug.FoundPlug
+import cz.kubav.darkroomtimer.settings.AppSettings
+import cz.kubav.darkroomtimer.settings.Tab
+import kotlin.math.abs
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+
+enum class Overlay { NONE, SETTINGS, BASE, TIME_KEYPAD, STRIP_SETUP, LEAVE_TEST, DEV_TIME, DEV_KEYPAD }
+
+sealed interface PlugSearch {
+    data object Running : PlugSearch
+
+    /** [ownIp] is null when the phone is not on Wi-Fi. */
+    data class Done(val ownIp: String?, val plugs: List<FoundPlug>) : PlugSearch
+}
+
+/** What is on screen beyond the persisted settings. */
+data class ScreenState(
+    val offsetUnits: Int = 0,
+    val coarseLinearStep: Boolean = false,
+    val devStep: Int = 5,
+    val overlay: Overlay = Overlay.NONE,
+    /** Row chosen as the best strip of a finished test. */
+    val pickedStrip: Int? = null,
+    /** Where the user wants to go while a test is running. */
+    val leaveTo: Tab? = null,
+    val limitNotice: String? = null,
+)
+
+class MainViewModel(private val container: AppContainer) : ViewModel() {
+    private val enlarger = container.enlarger
+    private val strips = container.strips
+    private val devTimer = container.dev
+    private val _screen = MutableStateFlow(ScreenState())
+    private var startLockedUntil = 0L
+
+    val screen: StateFlow<ScreenState> = _screen.asStateFlow()
+    val settings: StateFlow<AppSettings?> = container.settings
+    val plug: StateFlow<EnlargerState> = enlarger.state
+    val stripTest: StateFlow<StripTest?> = strips.test
+    val gapEndsAtMs: StateFlow<Long?> = strips.gapEndsAtMs
+    val dev: StateFlow<DevState> = devTimer.state
+    val sound = container.sound
+
+    fun now(): Long = container.clock()
+
+    fun targetSeconds(s: AppSettings, screen: ScreenState): Double =
+        if (s.linear) s.baseSeconds else FStop.exposureSeconds(s.baseSeconds, screen.offsetUnits)
+
+    // region Main button and keys
+
+    fun mainButton() {
+        val s = settings.value ?: return
+        when {
+            canStop -> stop()
+            s.tab == Tab.DEV -> toggleDev()
+            now() < startLockedUntil -> Unit
+            s.tab == Tab.PRINT ->
+                enlarger.start(targetSeconds(s, _screen.value), s.relayOffsetMs, s.countIn)
+            s.tab == Tab.TEST_STRIP ->
+                strips.fireNext(s.baseSeconds, s.stripSetup, s.relayOffsetMs, s.countIn)?.let(::limit)
+        }
+    }
+
+    /**
+     * USE, SET and DONE sit where START appears next, so the second tap of a double tap would
+     * light the lamp. STOP is never locked.
+     */
+    private fun lockStart() {
+        startLockedUntil = now() + START_LOCK_MS
+    }
+
+    /** Keys never switch the focus light on, only off. */
+    fun trigger() {
+        val s = settings.value ?: return
+        if (s.tab == Tab.FOCUS && plug.value.phase == Phase.Focus) enlarger.stop() else mainButton()
+    }
+
+    /** The lamp is working, or AUTO is about to light it. */
+    val canStop get() = plug.value.stoppable || gapEndsAtMs.value != null
+
+    fun stop() = if (gapEndsAtMs.value != null) strips.end() else enlarger.stop()
+
+    fun toggleFocus() {
+        val lit = plug.value.phase == Phase.Focus || plug.value.output == true
+        if (!lit && now() < startLockedUntil) return
+        enlarger.toggleFocus(settings.value?.focusTimeoutSeconds ?: return)
+    }
+
+    fun acknowledgePaper() = enlarger.acknowledgePaper()
+    fun disableAutoTimers() = enlarger.disableAutoTimers()
+    fun dismissNotice(id: Long) = enlarger.dismissNotice(id)
+    fun setForeground(active: Boolean) = enlarger.setForeground(active)
+
+    /** Behind another app the focus light goes off and AUTO lights no further strip. */
+    fun setVisible(visible: Boolean) {
+        if (!visible) leaveFocus()
+        strips.setForeground(visible)
+    }
+
+    /** The focus light never stays on behind another screen. */
+    private fun leaveFocus() {
+        if (settings.value?.tab == Tab.FOCUS) enlarger.stop()
+    }
+
+    // endregion
+    // region Adjustments, locked while the lamp is working
+
+    private val editable get() = !canStop
+
+    fun selectTab(tab: Tab) {
+        val current = settings.value?.tab
+        if (current == null || tab == current) return
+        if (stripTest.value?.running == true) {
+            // A half-exposed strip is under the lamp: ask before giving it up.
+            return setScreen { it.copy(overlay = Overlay.LEAVE_TEST, leaveTo = tab) }
+        }
+        if (current == Tab.FOCUS) leaveFocus() else if (!editable) return
+        goTo(tab)
+    }
+
+    private fun goTo(tab: Tab) {
+        lockStart()
+        edit { it.copy(tab = tab) }
+    }
+
+    /** The answer END TEST STRIP: lamp off, finished strips kept, then the requested screen. */
+    fun endTestAndLeave() {
+        val tab = _screen.value.leaveTo ?: return
+        if (editable) strips.end() else stop()
+        close()
+        goTo(tab)
+    }
+
+    /** One step of − or +. False when nothing changed, so a held button stops repeating. */
+    fun adjust(direction: Int): Boolean {
+        val s = settings.value ?: return false
+        if (!editable) return false
+        if (s.linear) {
+            val delta = if (_screen.value.coarseLinearStep) 1.0 else 0.1
+            return setBase(ExposureTiming.round2(s.baseSeconds + direction * delta))
+        }
+        if (_screen.value.overlay == Overlay.BASE) {
+            // Not rounded, so stepping back returns to exactly the same time.
+            return setBase(FStop.exposureSeconds(s.baseSeconds, direction * s.step.units))
+        }
+        val next = _screen.value.offsetUnits + direction * s.step.units
+        val allowed = when {
+            abs(next) > FStop.MAX_OFFSET_UNITS -> {
+                limit("OFFSET LIMIT ±5 STOPS")
+                false
+            }
+            else -> withinTarget(FStop.exposureSeconds(s.baseSeconds, next))
+        }
+        if (allowed) setScreen { it.copy(offsetUnits = next) }
+        return allowed
+    }
+
+    private fun withinTarget(seconds: Double): Boolean {
+        val plan = ExposureTiming.plan(seconds, 0)
+        if (plan is ExposureTiming.Plan.Blocked) limit(plan.reason)
+        return plan is ExposureTiming.Plan.Ready
+    }
+
+    private fun setBase(seconds: Double): Boolean {
+        val s = settings.value ?: return false
+        val max = ExposureTiming.maxBase(s.linear)
+        if (seconds > max) {
+            limit("TIME MAX ${ExposureTiming.formatSeconds(max)} s")
+            return false
+        }
+        if (!withinTarget(seconds)) return false
+        edit { it.copy(baseSeconds = seconds) }
+        val exposure = FStop.exposureSeconds(seconds, _screen.value.offsetUnits)
+        if (ExposureTiming.plan(exposure, 0) is ExposureTiming.Plan.Blocked) {
+            setScreen { it.copy(offsetUnits = 0) }
+            limit("OFFSET RESET TO 0")
+        }
+        return true
+    }
+
+    fun selectStep(step: StopStep) {
+        if (editable) edit { it.copy(step = step) }
+    }
+
+    fun selectLinearStep(coarse: Boolean) {
+        if (editable) setScreen { it.copy(coarseLinearStep = coarse) }
+    }
+
+    /** Keeps the time on screen; an offset in PRINT becomes part of it. */
+    fun selectLinear(linear: Boolean) {
+        val s = settings.value ?: return
+        if (!editable || linear == s.linear) return
+        val inPrint = _screen.value.overlay != Overlay.BASE
+        val time = if (inPrint) targetSeconds(s, _screen.value) else s.baseSeconds
+        val max = ExposureTiming.maxBase(linear)
+        if (time > max) return limit("TIME MAX ${ExposureTiming.formatSeconds(max)} s")
+        setScreen { it.copy(offsetUnits = 0) }
+        edit { it.copy(linear = linear, baseSeconds = ExposureTiming.round2(time)) }
+    }
+
+    /** From the keypad; the value is already range checked. */
+    fun setTime(seconds: Double) {
+        if (editable) setBase(seconds)
+        close()
+    }
+
+    // endregion
+    // region Test strip
+
+    fun editStrip(change: (StripSetup) -> StripSetup) = edit { it.copy(strip = change(it.strip)) }
+
+    /** Results can be picked once no more strips will be fired. Tapping again unpicks. */
+    fun pickStrip(index: Int) {
+        val test = stripTest.value ?: return
+        if (!editable || test.running || index >= test.fired) return
+        setScreen { it.copy(pickedStrip = index.takeIf { i -> i != it.pickedStrip }) }
+    }
+
+    /** Takes the picked strip to PRINT as the new BASE. The results stay available. */
+    fun usePickedStrip() {
+        val row = _screen.value.pickedStrip?.let { stripTest.value?.rows?.getOrNull(it) } ?: return
+        if (!editable) return
+        val base = ExposureTiming.round2(row.targetSeconds)
+        val linear = stripTest.value?.setup?.linear == true
+        val max = ExposureTiming.maxBase(linear)
+        if (base > max) return limit("TIME MAX ${ExposureTiming.formatSeconds(max)} s")
+        lockStart()
+        setScreen { it.copy(offsetUnits = 0, pickedStrip = null) }
+        edit { it.copy(baseSeconds = base, linear = linear, tab = Tab.PRINT) }
+    }
+
+    fun newTest() {
+        if (!editable) return
+        strips.clear()
+        setScreen { it.copy(pickedStrip = null) }
+    }
+
+    fun endTest() {
+        if (editable) strips.end()
+    }
+
+    // endregion
+
+    // region DEV
+
+    fun toggleDev() {
+        if (dev.value.running) devTimer.pause() else devTimer.play(settings.value?.devSeconds ?: return)
+    }
+
+    fun stopDev() = devTimer.stop()
+
+    /** A new time also clears a finished run. */
+    fun setDevSeconds(seconds: Int) {
+        if (dev.value.finished) devTimer.stop()
+        if (dev.value.idle) edit { it.copy(devSeconds = seconds) }
+    }
+
+    fun selectDevStep(seconds: Int) = setScreen { it.copy(devStep = seconds) }
+
+    fun adjustDev(direction: Int): Boolean {
+        val old = settings.value?.devSeconds ?: return false
+        val next = (old + direction * _screen.value.devStep)
+            .coerceIn(ClockTime.MIN_SECONDS, ClockTime.MAX_SECONDS)
+        if (next == old) {
+            limit("TIME ${ClockTime.format(ClockTime.MIN_SECONDS)}–${ClockTime.format(ClockTime.MAX_SECONDS)}")
+            return false
+        }
+        setDevSeconds(next)
+        return true
+    }
+
+    // endregion
+
+    fun clearLimit() = setScreen { it.copy(limitNotice = null) }
+
+    private fun limit(text: String) = setScreen { it.copy(limitNotice = text) }
+
+    fun open(overlay: Overlay) {
+        val phase = plug.value.phase
+        val allowed = when (overlay) {
+            Overlay.DEV_TIME, Overlay.DEV_KEYPAD -> dev.value.idle
+            Overlay.SETTINGS -> gapEndsAtMs.value == null && phase == Phase.Idle || settings.value?.tab == Tab.FOCUS
+            Overlay.BASE, Overlay.STRIP_SETUP -> editable && stripTest.value == null
+            else -> editable
+        }
+        if (!allowed) return
+        if (overlay == Overlay.SETTINGS) leaveFocus()
+        setScreen { it.copy(overlay = overlay) }
+    }
+
+    /** Keypads opened from a panel return to it. */
+    fun close() {
+        val overlay = _screen.value.overlay
+        if (overlay != Overlay.NONE) lockStart()
+        val back = when {
+            overlay == Overlay.DEV_KEYPAD -> Overlay.DEV_TIME
+            overlay == Overlay.TIME_KEYPAD && settings.value?.tab == Tab.TEST_STRIP -> Overlay.BASE
+            else -> Overlay.NONE
+        }
+        setScreen { it.copy(overlay = back, leaveTo = null) }
+    }
+
+    // region Finding the plug
+
+    private val _search = MutableStateFlow<PlugSearch?>(null)
+    private var searchJob: Job? = null
+
+    /** Null while the search panel is closed. */
+    val search: StateFlow<PlugSearch?> = _search.asStateFlow()
+
+    fun findPlug() {
+        searchJob?.cancel()
+        _search.value = PlugSearch.Running
+        searchJob = viewModelScope.launch {
+            val (ownIp, plugs) = container.findPlugs()
+            _search.value = PlugSearch.Done(ownIp, plugs)
+        }
+    }
+
+    fun closeSearch() {
+        searchJob?.cancel()
+        _search.value = null
+    }
+
+    fun usePlug(plug: FoundPlug) {
+        closeSearch()
+        edit { it.copy(plugIp = plug.ip, fakePlug = false) }
+    }
+
+    // endregion
+
+    fun edit(change: (AppSettings) -> AppSettings) = container.update(change)
+
+    fun rescueBrightness() = edit { it.copy(brightness = 0.15f) }
+
+    private fun setScreen(change: (ScreenState) -> ScreenState) {
+        _screen.value = change(_screen.value)
+    }
+
+    private companion object {
+        const val START_LOCK_MS = 600L
+    }
+}
