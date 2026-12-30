@@ -3,6 +3,7 @@ package cz.kubav.darkroomtimer.core
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.util.Locale
+import kotlin.math.abs
 
 object ExposureTiming {
     const val MIN_TARGET_SECONDS = 0.3
@@ -35,6 +36,18 @@ object ExposureTiming {
             return Plan.Blocked("TOO SHORT WITH RELAY OFFSET")
         }
         return Plan.Ready(targetSeconds, sent)
+    }
+
+    /**
+     * The time one f-stop step away from BASE plus offset, or null when it is not allowed.
+     * [movesBase]: the step changes BASE itself, which has its own limit.
+     */
+    fun stepped(baseSeconds: Double, offsetUnits: Int, stepUnits: Int, movesBase: Boolean = false): Double? {
+        val units = offsetUnits + stepUnits
+        if (!movesBase && abs(units) > FStop.MAX_OFFSET_UNITS) return null
+        val seconds = FStop.exposureSeconds(baseSeconds, units)
+        if (movesBase && seconds > maxBase(linear = false)) return null
+        return seconds.takeIf { plan(it, 0) is Plan.Ready }
     }
 
     fun round2(value: Double): Double =

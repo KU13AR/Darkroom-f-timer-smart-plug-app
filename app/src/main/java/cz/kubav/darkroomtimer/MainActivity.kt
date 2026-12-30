@@ -44,11 +44,7 @@ class MainActivity : ComponentActivity() {
         window.decorView.defaultFocusHighlightEnabled = false
         hideSystemBars()
         lifecycleScope.launch {
-            model.settings.filterNotNull().map { it.brightness }.distinctUntilChanged().collect {
-                window.attributes = window.attributes.apply {
-                    screenBrightness = it.coerceIn(0.01f, 1.0f)
-                }
-            }
+            model.settings.filterNotNull().map { it.brightness }.distinctUntilChanged().collect { applyBrightness() }
         }
         // With anything focusable, Android swallows the first ENTER after a touch just to leave
         // touch mode, and a STOP would be lost.
@@ -64,6 +60,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        applyBrightness()
         model.setVisible(true)
     }
 
@@ -80,7 +77,18 @@ class MainActivity : ComponentActivity() {
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (hasFocus) hideSystemBars()
+        if (!hasFocus) return
+        hideSystemBars()
+        applyBrightness()
+    }
+
+    /**
+     * Overrides the brightness for this window only; the phone's own brightness and its adaptive
+     * mode stay as they are. Repeated on resume and focus in case the system dropped the value.
+     */
+    private fun applyBrightness() {
+        val value = model.settings.value?.brightness ?: return
+        window.attributes = window.attributes.apply { screenBrightness = value.coerceIn(0.01f, 1.0f) }
     }
 
     private fun hideSystemBars() {
@@ -115,6 +123,7 @@ class MainActivity : ComponentActivity() {
             volumeKeysTrigger = model.settings.value?.volumeKeys == true,
         )
         if (decision.trigger) model.trigger()
+        if (decision.release) model.releaseDev()
         return decision.consume || super.dispatchKeyEvent(event)
     }
 }

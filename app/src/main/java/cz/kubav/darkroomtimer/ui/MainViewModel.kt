@@ -1,9 +1,11 @@
 package cz.kubav.darkroomtimer.ui
 
+import android.os.Build
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cz.kubav.darkroomtimer.AppContainer
 import cz.kubav.darkroomtimer.core.ClockTime
+import cz.kubav.darkroomtimer.core.Diagnostics
 import cz.kubav.darkroomtimer.core.ExposureTiming
 import cz.kubav.darkroomtimer.core.FStop
 import cz.kubav.darkroomtimer.core.StopStep
@@ -12,11 +14,16 @@ import cz.kubav.darkroomtimer.core.StripTest
 import cz.kubav.darkroomtimer.engine.DevState
 import cz.kubav.darkroomtimer.engine.EnlargerState
 import cz.kubav.darkroomtimer.engine.Phase
+import cz.kubav.darkroomtimer.engine.PlugLink
 import cz.kubav.darkroomtimer.plug.FoundPlug
 import cz.kubav.darkroomtimer.settings.AppSettings
 import cz.kubav.darkroomtimer.settings.Tab
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import kotlin.math.abs
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -70,7 +77,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         val s = settings.value ?: return
         when {
             canStop -> stop()
-            s.tab == Tab.DEV -> toggleDev()
+            s.tab == Tab.DEV -> pressDev()
             now() < startLockedUntil -> Unit
             s.tab == Tab.PRINT ->
                 enlarger.start(targetSeconds(s, _screen.value), s.relayOffsetMs, s.countIn)
@@ -111,7 +118,10 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
 
     /** Behind another app the focus light goes off and AUTO lights no further strip. */
     fun setVisible(visible: Boolean) {
-        if (!visible) leaveFocus()
+        if (!visible) {
+            leaveFocus()
+            releaseDev()
+        }
         strips.setForeground(visible)
     }
 
@@ -137,6 +147,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     private fun goTo(tab: Tab) {
+        releaseDev()
         lockStart()
         edit { it.copy(tab = tab) }
     }
@@ -148,6 +159,17 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         close()
         goTo(tab)
     }
+
+    /** The time printed on − or +; null in seconds mode and at a limit. */
+    fun steppedSeconds(s: AppSettings, screen: ScreenState, direction: Int, inPrint: Boolean): Double? =
+        if (s.linear) {
+            null
+        } else {
+            ExposureTiming.stepped(
+                s.baseSeconds, if (inPrint) screen.offsetUnits else 0, direction * s.step.units,
+                movesBase = !inPrint,
+            )
+        }
 
     /** One step of − or +. False when nothing changed, so a held button stops repeating. */
     fun adjust(direction: Int): Boolean {
@@ -261,16 +283,35 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
 
     // region DEV
 
-    fun toggleDev() {
-        if (dev.value.running) devTimer.pause() else devTimer.play(settings.value?.devSeconds ?: return)
+    private val _devHold = MutableStateFlow<Long?>(null)
+    private var devHoldJob: Job? = null
+
+    /** Since when STOP of the running timer is held, by finger or key; null when it is not. */
+    val devHold: StateFlow<Long?> = _devHold.asStateFlow()
+
+    /** Starts at once; a running timer stops only after [DEV_HOLD_MS] without [releaseDev]. */
+    fun pressDev() {
+        if (!dev.value.running) return devTimer.play(settings.value?.devSeconds ?: return)
+        releaseDev()
+        _devHold.value = now()
+        devHoldJob = viewModelScope.launch {
+            delay(DEV_HOLD_MS)
+            _devHold.value = null
+            // It may have reached its end while held: keep DONE.
+            if (dev.value.running) devTimer.stop()
+        }
     }
 
-    fun stopDev() = devTimer.stop()
+    fun releaseDev() {
+        devHoldJob?.cancel()
+        _devHold.value = null
+    }
 
-    /** A new time also clears a finished run. */
+    /** Touching any time also clears DONE. */
     fun setDevSeconds(seconds: Int) {
-        if (dev.value.finished) devTimer.stop()
-        if (dev.value.idle) edit { it.copy(devSeconds = seconds) }
+        if (dev.value.running) return
+        devTimer.stop()
+        edit { it.copy(devSeconds = seconds) }
     }
 
     fun selectDevStep(seconds: Int) = setScreen { it.copy(devStep = seconds) }
@@ -296,7 +337,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     fun open(overlay: Overlay) {
         val phase = plug.value.phase
         val allowed = when (overlay) {
-            Overlay.DEV_TIME, Overlay.DEV_KEYPAD -> dev.value.idle
+            Overlay.DEV_TIME, Overlay.DEV_KEYPAD -> !dev.value.running
             Overlay.SETTINGS -> gapEndsAtMs.value == null && phase == Phase.Idle || settings.value?.tab == Tab.FOCUS
             Overlay.BASE, Overlay.STRIP_SETUP -> editable && stripTest.value == null
             else -> editable
@@ -347,6 +388,24 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
 
     // endregion
 
+    val appVersion: String? get() = container.appVersion
+
+    fun diagnostics(): String {
+        val state = plug.value
+        val seen = settings.value?.seenPlug
+        val connected = state.link == PlugLink.OK && !state.simulated
+        val lastSeen = if (connected) System.currentTimeMillis() else seen?.lastSeenMs
+        return Diagnostics.text(
+            appVersion = appVersion,
+            phone = "${Build.MANUFACTURER} ${Build.MODEL}",
+            android = "${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",
+            plug = seen,
+            plugStatus = state.leftStatus,
+            lastSeen = lastSeen?.let { SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ROOT).format(Date(it)) },
+            relayOffsetMs = settings.value?.relayOffsetMs ?: 0,
+        )
+    }
+
     fun edit(change: (AppSettings) -> AppSettings) = container.update(change)
 
     fun rescueBrightness() = edit { it.copy(brightness = 0.15f) }
@@ -355,7 +414,8 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         _screen.value = change(_screen.value)
     }
 
-    private companion object {
-        const val START_LOCK_MS = 600L
+    companion object {
+        private const val START_LOCK_MS = 600L
+        const val DEV_HOLD_MS = 700L
     }
 }

@@ -1,5 +1,8 @@
 package cz.kubav.darkroomtimer.ui
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -22,6 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -29,6 +33,7 @@ import cz.kubav.darkroomtimer.core.ExposureTiming
 import cz.kubav.darkroomtimer.core.PrivateIpv4
 import cz.kubav.darkroomtimer.engine.EnlargerState
 import cz.kubav.darkroomtimer.settings.AppSettings
+import cz.kubav.darkroomtimer.ui.components.ActionButton
 import cz.kubav.darkroomtimer.ui.components.DarkroomButton
 import cz.kubav.darkroomtimer.ui.components.DarkroomDialog
 import cz.kubav.darkroomtimer.ui.components.DarkroomKeypad
@@ -41,6 +46,7 @@ import kotlin.math.roundToInt
 
 private enum class Editor { NONE, IP, FOCUS_TIMEOUT, RELAY_OFFSET }
 
+private const val CONTACT = "github.com/KU13AR/Darkroom-f-timer-smart-plug-app"
 private val BRIGHTNESS_LEVELS = listOf(1, 2, 3, 5, 7, 10, 15, 20, 30, 40, 50, 60, 70, 80, 90, 100)
 private val FOCUS_TIMEOUTS = listOf(60, 120, 180, 300, 420, 600)
 
@@ -51,6 +57,8 @@ fun SettingsScreen(model: MainViewModel, settings: AppSettings, plug: EnlargerSt
     val closeEditor = { editor = Editor.NONE }
     BackHandler(enabled = editor != Editor.NONE, onBack = closeEditor)
     BackHandler(enabled = search != null, onBack = model::closeSearch)
+    var copying by remember { mutableStateOf<Pair<String, String>?>(null) }
+    BackHandler(enabled = copying != null) { copying = null }
 
     Box(Modifier.fillMaxSize().background(Darkroom.Black).blockTouches()) {
         Column(Modifier.fillMaxSize()) {
@@ -63,12 +71,9 @@ fun SettingsScreen(model: MainViewModel, settings: AppSettings, plug: EnlargerSt
                 Spacer(Modifier.height(10.dp))
                 DarkroomButton(
                     "FIND PLUG", 24.dp, model::findPlug,
-                    Modifier.fillMaxWidth().height(72.dp), filled = true,
+                    Modifier.fillMaxWidth().height(72.dp), filled = plug.link in UNREACHABLE,
                 )
                 ValueRow("PLUG IP", settings.plugIp) { editor = Editor.IP }
-                ToggleRow("SIMULATED PLUG", settings.fakePlug) {
-                    model.edit { it.copy(fakePlug = !it.fakePlug) }
-                }
                 ToggleRow(
                     "PLUG LED (RED)", settings.ledOn,
                     note = if (plug.ledUnsupported) "NOT SUPPORTED BY THIS PLUG" else null,
@@ -102,10 +107,31 @@ fun SettingsScreen(model: MainViewModel, settings: AppSettings, plug: EnlargerSt
                 ToggleRow("START / END BEEP", settings.startEndBeep) {
                     model.edit { it.copy(startEndBeep = !it.startEndBeep) }
                 }
+
+                Section("SERVICE")
+                ToggleRow("SIMULATED PLUG", settings.fakePlug) {
+                    model.edit { it.copy(fakePlug = !it.fakePlug) }
+                }
+
+                Section("ABOUT")
+                SettingRow("VERSION") { Label(model.appVersion ?: "UNKNOWN", 18.dp) }
+                SettingRow("CONTACT", CONTACT) {
+                    DarkroomButton(
+                        "COPY", 18.dp, { copying = "CONTACT" to CONTACT },
+                        Modifier.width(96.dp).height(56.dp),
+                    )
+                }
+                SettingRow("DIAGNOSTICS") {
+                    DarkroomButton(
+                        "COPY", 18.dp, { copying = "DIAGNOSTICS" to model.diagnostics() },
+                        Modifier.width(96.dp).height(56.dp),
+                    )
+                }
                 Spacer(Modifier.height(48.dp))
             }
         }
         search?.let { SearchPanel(model, it) }
+        copying?.let { (title, text) -> CopyPanel(title, text) { copying = null } }
         when (editor) {
             Editor.NONE -> Unit
             Editor.IP -> DarkroomKeypad(
@@ -161,9 +187,9 @@ private fun SearchPanel(model: MainViewModel, search: PlugSearch) {
                 is PlugSearch.Done -> {
                     search.plugs.forEach { plug ->
                         Label(plug.name, 18.dp, Modifier.fillMaxWidth(), align = TextAlign.Center)
-                        DarkroomButton(
+                        ActionButton(
                             "USE ${plug.ip}", 26.dp, { model.usePlug(plug) },
-                            Modifier.fillMaxWidth().height(88.dp), filled = true,
+                            Modifier.fillMaxWidth().height(88.dp),
                         )
                     }
                     if (search.ownIp == null) {
@@ -179,6 +205,33 @@ private fun SearchPanel(model: MainViewModel, search: PlugSearch) {
                         Modifier.fillMaxWidth().height(64.dp),
                     )
                 }
+            }
+        }
+    }
+}
+
+/**
+ * Shows the text in red first: from Android 13 on the system answers a copy with a bright panel
+ * of its own, which no app can hide.
+ */
+@Composable
+private fun CopyPanel(title: String, text: String, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    var copied by remember { mutableStateOf(false) }
+    DarkroomDialog(title, onDismiss, dismissText = "CLOSE") {
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Label(text, 16.dp, Modifier.fillMaxWidth(), maxLines = 16)
+            ActionButton(
+                if (copied) "COPIED" else "COPY", 32.dp,
+                {
+                    val clipboard = context.getSystemService(ClipboardManager::class.java)
+                    clipboard.setPrimaryClip(ClipData.newPlainText(title, text))
+                    copied = true
+                },
+                Modifier.fillMaxWidth().height(88.dp),
+            )
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                SearchText("ANDROID MAY SHOW A BRIGHT PANEL")
             }
         }
     }

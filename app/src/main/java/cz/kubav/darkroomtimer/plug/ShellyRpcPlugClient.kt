@@ -68,6 +68,8 @@ class ShellyRpcPlugClient(
         return DeviceInfo(
             gen = json.primitive("gen")?.intOrNull ?: 1,
             authEnabled = json.boolean("auth_en") ?: false,
+            model = json.primitive("model")?.contentOrNull,
+            firmware = json.primitive("ver")?.contentOrNull,
         )
     }
 

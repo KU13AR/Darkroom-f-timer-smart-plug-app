@@ -9,9 +9,11 @@ import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import cz.kubav.darkroomtimer.core.ClockTime
+import cz.kubav.darkroomtimer.core.SeenPlug
 import cz.kubav.darkroomtimer.core.StopStep
 import cz.kubav.darkroomtimer.core.StripSetup
 import kotlinx.coroutines.flow.Flow
@@ -26,7 +28,7 @@ data class AppSettings(
     val focusTimeoutSeconds: Int = 300,
     val relayOffsetMs: Int = 0,
     val ledOn: Boolean = true,
-    val initialStateOff: Boolean = false,
+    val initialStateOff: Boolean = true,
     val metronome: Boolean = true,
     val startEndBeep: Boolean = true,
     val countIn: Boolean = false,
@@ -42,6 +44,8 @@ data class AppSettings(
     /** For − and + at the time; the strips have their own step. */
     val step: StopStep = StopStep.HALF,
     val devSeconds: Int = 60,
+    /** For the diagnostics while the plug is offline. */
+    val seenPlug: SeenPlug? = null,
 ) {
     val stripSetup: StripSetup get() = strip.copy(linear = linear)
 }
@@ -60,7 +64,8 @@ class SettingsRepository(context: Context) {
             focusTimeoutSeconds = p[FOCUS_TIMEOUT] ?: d.focusTimeoutSeconds,
             relayOffsetMs = p[RELAY_OFFSET] ?: d.relayOffsetMs,
             ledOn = p[LED_ON] ?: d.ledOn,
-            initialStateOff = p[INITIAL_OFF] ?: d.initialStateOff,
+            // On only for new installs: an older one keeps what it had.
+            initialStateOff = p[INITIAL_OFF] ?: p.asMap().isEmpty(),
             metronome = p[METRONOME] ?: d.metronome,
             startEndBeep = p[START_END] ?: d.startEndBeep,
             countIn = p[COUNT_IN] ?: d.countIn,
@@ -82,6 +87,7 @@ class SettingsRepository(context: Context) {
             step = pick(p[STEP], d.step),
             devSeconds = p[DEV_SECONDS]?.takeIf { it in ClockTime.MIN_SECONDS..ClockTime.MAX_SECONDS }
                 ?: d.devSeconds,
+            seenPlug = p[PLUG_SEEN]?.let { SeenPlug(p[PLUG_MODEL], p[PLUG_FIRMWARE], it) },
         )
     }
 
@@ -109,12 +115,19 @@ class SettingsRepository(context: Context) {
         this[STRIP_LINEAR_STEP] = s.strip.linearStep
         this[STRIP_AUTO] = s.strip.auto
         this[STRIP_GAP] = s.strip.gapSeconds
-        if (s.stripTest != null) this[STRIP_TEST] = s.stripTest else remove(STRIP_TEST)
+        put(STRIP_TEST, s.stripTest)
         this[LINEAR] = s.linear
         this[BASE] = s.baseSeconds
         remove(OLD_LINEAR_SECONDS)
         this[STEP] = s.step.name
         this[DEV_SECONDS] = s.devSeconds
+        put(PLUG_SEEN, s.seenPlug?.lastSeenMs)
+        put(PLUG_MODEL, s.seenPlug?.model)
+        put(PLUG_FIRMWARE, s.seenPlug?.firmware)
+    }
+
+    private fun <T> MutablePreferences.put(key: Preferences.Key<T>, value: T?) {
+        if (value != null) this[key] = value else remove(key)
     }
 
     private inline fun <reified T : Enum<T>> pick(name: String?, default: T): T =
@@ -148,5 +161,8 @@ class SettingsRepository(context: Context) {
         val OLD_LINEAR_SECONDS = doublePreferencesKey("linear_seconds")
         val STEP = stringPreferencesKey("step")
         val DEV_SECONDS = intPreferencesKey("dev_seconds")
+        val PLUG_SEEN = longPreferencesKey("plug_seen_ms")
+        val PLUG_MODEL = stringPreferencesKey("plug_model")
+        val PLUG_FIRMWARE = stringPreferencesKey("plug_firmware")
     }
 }

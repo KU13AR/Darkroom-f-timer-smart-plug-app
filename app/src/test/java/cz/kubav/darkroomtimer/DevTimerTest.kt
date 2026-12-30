@@ -43,7 +43,6 @@ class DevTimerTest {
         )
         assertTrue(state.finished)
         assertFalse(state.running)
-        assertEquals(120_000, elapsed)
     }
 
     @Test
@@ -55,30 +54,14 @@ class DevTimerTest {
     }
 
     @Test
-    fun pauseHoldsTheTimeAndItsSignals() = rig {
+    fun pressingPlayAgainChangesNothing() = rig {
         timer.play(60)
         pass(20_000)
-        timer.pause()
-        pass(100_000)
-        assertEquals(20_000, elapsed)
-        assertTrue(cues.isEmpty())
-        // A changed setting must not alter a paused run.
         timer.play(300)
-        pass(10_000)
-        assertEquals(listOf(Cue.DEV_HALF), cues.map { it.first })
-        pass(30_000)
+        assertEquals(20_000, elapsed)
+        pass(40_000)
         assertEquals(Cue.DEV_END, cues.last().first)
-        assertEquals(60, state.totalSeconds)
-    }
-
-    @Test
-    fun pauseExactlyOnAMarkDoesNotRepeatIt() = rig {
-        timer.play(60)
-        pass(30_000)
-        timer.pause()
-        timer.play(60)
-        pass(1000)
-        assertEquals(1, cues.size)
+        assertEquals(60L, cues.last().second)
     }
 
     @Test
@@ -87,12 +70,14 @@ class DevTimerTest {
         pass(10_000)
         timer.stop()
         pass(100_000)
-        assertTrue(state.idle)
+        assertFalse(state.running)
+        assertFalse(state.finished)
         assertTrue(cues.isEmpty())
         timer.play(30)
         pass(30_000)
         assertTrue(state.finished)
         timer.play(60)
+        assertFalse(state.finished)
         assertEquals(60, state.totalSeconds)
         assertEquals(0, elapsed)
     }

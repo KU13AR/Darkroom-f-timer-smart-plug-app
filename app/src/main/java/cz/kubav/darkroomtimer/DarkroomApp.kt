@@ -3,10 +3,12 @@ package cz.kubav.darkroomtimer
 import android.app.Application
 import android.net.ConnectivityManager
 import android.os.SystemClock
+import cz.kubav.darkroomtimer.core.SeenPlug
 import cz.kubav.darkroomtimer.core.StripTest
 import cz.kubav.darkroomtimer.engine.Cue
 import cz.kubav.darkroomtimer.engine.DevTimer
 import cz.kubav.darkroomtimer.engine.EnlargerController
+import cz.kubav.darkroomtimer.engine.PlugLink
 import cz.kubav.darkroomtimer.engine.PlugPreferences
 import cz.kubav.darkroomtimer.engine.StripSequencer
 import cz.kubav.darkroomtimer.plug.EnlargerPlugClient
@@ -25,7 +27,9 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 class DarkroomApp : Application() {
@@ -47,6 +51,7 @@ class AppContainer(app: Application) {
 
     val clock: () -> Long = { SystemClock.elapsedRealtime() }
     val sound = SoundPlayer(app)
+    val appVersion: String? = app.packageManager.getPackageInfo(app.packageName, 0).versionName
     val enlarger = EnlargerController(
         scope = scope,
         clock = clock,
@@ -66,8 +71,26 @@ class AppContainer(app: Application) {
             launch {
                 strips.test.collect { test -> update { it.copy(stripTest = test?.encode()) } }
             }
+            launch { rememberPlug() }
             for (s in saves) repository.save(s)
         }
+    }
+
+    /** Saved when the plug connects and when it is lost, not on every poll. */
+    private suspend fun rememberPlug() {
+        var connected = false
+        enlarger.state.map { s -> s.device.takeIf { s.link == PlugLink.OK && !s.simulated } }
+            .distinctUntilChanged()
+            .collect { device ->
+                if (device != null) {
+                    val seen = SeenPlug(device.model, device.firmware, System.currentTimeMillis())
+                    update { it.copy(seenPlug = seen) }
+                } else if (connected) {
+                    val now = System.currentTimeMillis()
+                    update { it.copy(seenPlug = it.seenPlug?.copy(lastSeenMs = now)) }
+                }
+                connected = device != null
+            }
     }
 
     /** The phone's Wi-Fi address and the plugs found around it. */
@@ -78,7 +101,9 @@ class AppContainer(app: Application) {
 
     fun update(change: (AppSettings) -> AppSettings) {
         val old = _settings.value ?: return
-        val new = change(old)
+        var new = change(old)
+        // Another plug: the old details would be wrong.
+        if (new.plugIp != old.plugIp) new = new.copy(seenPlug = null)
         if (new == old) return
         _settings.value = new
         apply(old, new)

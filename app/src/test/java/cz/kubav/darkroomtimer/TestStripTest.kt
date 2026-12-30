@@ -54,6 +54,28 @@ class TestStripTest {
     }
 
     @Test
+    fun halfStopsFromTwoSecondsInBothModes() {
+        val upward = StripSetup(anchor = StripAnchor.UPWARD)
+        assertEquals("5 STRIPS, +½ STOP", upward.summary)
+        val cumulative = StripTest.rows(2.0, upward)
+        assertEquals(listOf("2.0", "2.8", "4.0", "5.7", "8.0"), shown(cumulative.map { it.targetSeconds }))
+        assertEquals(8.0, cumulative.sumOf { it.firingSeconds }, 1e-9)
+        val separate = StripTest.rows(2.0, upward.copy(mode = StripMode.SEPARATE))
+        assertEquals(separate.map { it.targetSeconds }, separate.map { it.firingSeconds })
+    }
+
+    @Test
+    fun linearStepsInBothModes() {
+        val linear = StripSetup(anchor = StripAnchor.UPWARD, linear = true)
+        assertEquals("5 STRIPS, +2 s", linear.summary)
+        assertEquals(listOf(4.0, 2.0, 2.0, 2.0, 2.0), StripTest.rows(4.0, linear).map { it.firingSeconds })
+        assertEquals(
+            listOf(4.0, 6.0, 8.0, 10.0, 12.0),
+            StripTest.rows(4.0, linear.copy(mode = StripMode.SEPARATE)).map { it.firingSeconds },
+        )
+    }
+
+    @Test
     fun linearStripsAreSecondsApart() {
         val linear = default.copy(linear = true, linearStep = 2.0)
         val rows = StripTest.rows(10.0, linear)

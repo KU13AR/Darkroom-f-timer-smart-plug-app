@@ -28,12 +28,6 @@ object FStop {
         }
     }
 
-    /** "+½ STOP", "+1½ STOPS", "0 STOPS". */
-    fun formatStops(units: Int): String {
-        val singular = units != 0 && abs(units) <= UNITS_PER_STOP
-        return formatOffset(units) + if (singular) " STOP" else " STOPS"
-    }
-
     private fun gcd(a: Int, b: Int): Int = if (b == 0) a else gcd(b, a % b)
 
     private val GLYPHS = mapOf(

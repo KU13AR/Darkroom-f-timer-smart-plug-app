@@ -1,5 +1,7 @@
 package cz.kubav.darkroomtimer.engine
 
+import cz.kubav.darkroomtimer.plug.DeviceInfo
+
 enum class PlugLink { CONNECTING, OK, OFFLINE, AUTH_ERROR, BAD_GEN1, AUTO_TIMER_ON }
 
 /** Every state the enlarger can be in. Times are on the controller's monotonic clock. */
@@ -35,6 +37,10 @@ data class EnlargerState(
     val bulbCheck: Boolean = false,
     val verifyPlug: Boolean = false,
     val ledUnsupported: Boolean = false,
+    /** When the plug ends the focus light by itself; meaningful only in [Phase.Focus]. */
+    val focusEndsAtMs: Long = 0,
+    /** What the plug said about itself on the last connection. */
+    val device: DeviceInfo? = null,
     val notice: Notice? = null,
 ) {
     /** The main button and the trigger keys act as STOP. */

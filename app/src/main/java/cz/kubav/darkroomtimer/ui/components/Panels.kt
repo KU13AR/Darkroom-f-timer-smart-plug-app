@@ -42,9 +42,9 @@ fun DarkroomBanner(
     ) {
         Label(text, 22.dp, Modifier.fillMaxWidth(), align = TextAlign.Center, maxLines = 3)
         if (action != null) {
-            DarkroomButton(
+            ActionButton(
                 action, 22.dp, onAction,
-                Modifier.fillMaxWidth().height(72.dp), filled = true,
+                Modifier.fillMaxWidth().height(72.dp),
             )
         }
     }

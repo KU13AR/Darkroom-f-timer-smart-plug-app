@@ -100,11 +100,11 @@ fun DarkroomKeypad(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             DarkroomButton("CANCEL", 18.dp, onDismiss, Modifier.weight(1f).height(96.dp))
-            DarkroomButton(
+            ActionButton(
                 if (valid) "SET $shown$suffix" else "SET",
                 if (maxLength > 8) 19.dp else 28.dp,
                 { onConfirm(text) },
-                Modifier.weight(2f).height(96.dp), filled = true, enabled = valid,
+                Modifier.weight(2f).height(96.dp), enabled = valid,
             )
         }
     }

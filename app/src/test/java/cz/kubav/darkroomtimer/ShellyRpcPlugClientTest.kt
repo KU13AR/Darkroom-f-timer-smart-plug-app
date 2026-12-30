@@ -1,5 +1,6 @@
 package cz.kubav.darkroomtimer
 
+import cz.kubav.darkroomtimer.plug.DeviceInfo
 import cz.kubav.darkroomtimer.plug.PlugError
 import cz.kubav.darkroomtimer.plug.PlugException
 import cz.kubav.darkroomtimer.plug.ShellyRpcPlugClient
@@ -96,8 +97,8 @@ class ShellyRpcPlugClientTest {
 
     @Test
     fun recognisesGenerations() = runBlocking {
-        reply("""{"id":"shellyplugmg3-x","gen":3,"auth_en":false,"auth_domain":null}""")
-        assertEquals(3, client.deviceInfo().gen)
+        reply("""{"id":"shellyplugmg3-x","model":"S3PL-00112EU","ver":"1.4.4","gen":3,"auth_en":false,"auth_domain":null}""")
+        assertEquals(DeviceInfo(3, false, "S3PL-00112EU", "1.4.4"), client.deviceInfo())
         reply("Not Found", 404)
         reply("""{"type":"SHPLG-S","mac":"X","auth":false}""")
         assertEquals(1, client.deviceInfo().gen)

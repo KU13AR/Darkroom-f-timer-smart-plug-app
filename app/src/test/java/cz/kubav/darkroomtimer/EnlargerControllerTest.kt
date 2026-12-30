@@ -324,6 +324,8 @@ class EnlargerControllerTest {
         controller.toggleFocus(60)
         pass(500)
         assertEquals(Phase.Focus, state.phase)
+        // Switched on a few network round trips after the tap, for 60 s.
+        assertTrue(state.focusEndsAtMs in 60_000L..61_000L + 60_000L)
         controller.start(5.0, 0)
         pass(500)
         assertEquals("FOCUS IS ON", state.notice?.text)

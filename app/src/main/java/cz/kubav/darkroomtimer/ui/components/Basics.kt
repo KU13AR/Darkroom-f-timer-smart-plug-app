@@ -9,6 +9,7 @@ import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
@@ -78,7 +79,7 @@ fun DarkroomButton(
         else -> Darkroom.Black
     }
     val content = when {
-        !enabled -> Darkroom.Dark
+        !enabled -> Darkroom.Off
         filled -> Darkroom.Black
         else -> textColor
     }
@@ -86,7 +87,7 @@ fun DarkroomButton(
         modifier = modifier
             .clip(Corner)
             .background(fill)
-            .border(outlineWidth, if (enabled) outline else Darkroom.Dark, Corner)
+            .border(outlineWidth, if (enabled) outline else Darkroom.Off, Corner)
             .clickable(
                 interactionSource = source,
                 indication = null,
@@ -100,9 +101,22 @@ fun DarkroomButton(
     }
 }
 
+/** The large action of a screen: outlined, so it gives little light. */
+@Composable
+fun ActionButton(
+    text: String,
+    textSize: Dp,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) = DarkroomButton(
+    text, textSize, onClick, modifier,
+    enabled = enabled, outline = Darkroom.Red, outlineWidth = 3.dp,
+)
+
 /**
  * − or +. Steps on touch-down and, when held, keeps stepping and speeds up from [firstRepeatMs]
- * to [fastestRepeatMs]. [onStep] returns false at a limit, which ends the repeating.
+ * to [fastestRepeatMs]. [note] is the time one step leads to. [onStep] returns false at a limit, which ends the repeating.
  */
 @Composable
 fun StepButton(
@@ -112,6 +126,7 @@ fun StepButton(
     enabled: Boolean = true,
     firstRepeatMs: Long = 160,
     fastestRepeatMs: Long = 40,
+    note: String? = null,
 ) {
     var pressed by remember { mutableStateOf(false) }
     val step by rememberUpdatedState(onStep)
@@ -122,7 +137,7 @@ fun StepButton(
         modifier = modifier
             .clip(Corner)
             .background(if (pressed) Darkroom.Dark else Darkroom.Black)
-            .border(2.dp, if (enabled) Darkroom.Red else Darkroom.Dark, Corner)
+            .border(2.dp, if (enabled) Darkroom.Red else Darkroom.Off, Corner)
             .pointerInput(Unit) {
                 awaitEachGesture {
                     awaitFirstDown()
@@ -153,7 +168,13 @@ fun StepButton(
             },
         contentAlignment = Alignment.Center,
     ) {
-        Label(text, 72.dp, color = if (enabled) Darkroom.Red else Darkroom.Dark)
+        val color = if (enabled) Darkroom.Red else Darkroom.Off
+        if (note == null) {
+            Label(text, 72.dp, color = color)
+        } else {
+            Label(text, 64.dp, Modifier.align(Alignment.TopCenter), color)
+            Label(note, 22.dp, Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp), color)
+        }
     }
 }
 

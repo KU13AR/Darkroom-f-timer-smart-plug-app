@@ -53,7 +53,12 @@ class EnlargerController(
     fun setClient(newClient: EnlargerPlugClient) {
         if (phase != Phase.Idle) return
         client = newClient
-        _state.update { it.copy(simulated = newClient.simulated, ledUnsupported = false) }
+        _state.update {
+            it.copy(
+                simulated = newClient.simulated, ledUnsupported = false,
+                link = PlugLink.CONNECTING, device = null,
+            )
+        }
         reconnect()
     }
 
@@ -120,7 +125,7 @@ class EnlargerController(
         val unsupported = applyPreferences(config.initialState)
         needsConnect = false
         applyIdleStatus(output)
-        _state.update { it.copy(link = PlugLink.OK, ledUnsupported = unsupported) }
+        _state.update { it.copy(link = PlugLink.OK, ledUnsupported = unsupported, device = info) }
     }
 
     private fun refuse(link: PlugLink, output: Boolean? = null) =
@@ -409,7 +414,10 @@ class EnlargerController(
         setPhase(Phase.FocusStarting(sent = true))
         try {
             client.switchOn(timeoutSeconds.toDouble())
-            _state.update { it.copy(phase = Phase.Focus, output = true) }
+            _state.update { it.copy(
+                    phase = Phase.Focus, output = true,
+                    focusEndsAtMs = clock() + timeoutSeconds * 1000L,
+                ) }
         } catch (e: PlugException) {
             notice("FOCUS FAILED")
             if (e.error == PlugError.NOT_SENT || e.error == PlugError.AUTH) {

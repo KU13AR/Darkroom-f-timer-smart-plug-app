@@ -32,6 +32,9 @@ data class StripSetup(
     val stepLabel: String
         get() = if (linear) "${formatStep(linearStep)} s" else "${step.label} STOP"
 
+    /** "5 STRIPS, +½ STOP". */
+    val summary: String get() = "$count STRIPS, +$stepLabel"
+
     companion object {
         val COUNTS = listOf(3, 5, 7)
         val LINEAR_STEPS = listOf(0.5, 1.0, 2.0, 5.0)

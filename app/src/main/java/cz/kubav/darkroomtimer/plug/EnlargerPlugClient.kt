@@ -1,6 +1,11 @@
 package cz.kubav.darkroomtimer.plug
 
-data class DeviceInfo(val gen: Int, val authEnabled: Boolean)
+data class DeviceInfo(
+    val gen: Int,
+    val authEnabled: Boolean,
+    val model: String? = null,
+    val firmware: String? = null,
+)
 
 data class SwitchStatus(
     val output: Boolean,

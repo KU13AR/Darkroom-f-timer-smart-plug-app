@@ -3,8 +3,10 @@ package cz.kubav.darkroomtimer.ui
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -22,6 +24,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,9 +35,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
@@ -42,6 +47,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cz.kubav.darkroomtimer.core.ClockTime
 import cz.kubav.darkroomtimer.engine.DevState
 import cz.kubav.darkroomtimer.settings.AppSettings
+import cz.kubav.darkroomtimer.ui.components.ActionButton
 import cz.kubav.darkroomtimer.ui.components.Corner
 import cz.kubav.darkroomtimer.ui.components.DarkroomBanner
 import cz.kubav.darkroomtimer.ui.components.DarkroomButton
@@ -83,53 +89,34 @@ internal fun ColumnScope.DevPane(model: MainViewModel, settings: AppSettings) {
     DevClock(model, dev, settings.devSeconds, Modifier.fillMaxWidth().weight(1f))
     Spacer(Modifier.height(12.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        val free = dev.idle || dev.finished
         PRESETS.forEach { seconds ->
             DarkroomButton(
                 ClockTime.format(seconds), 22.dp, { model.setDevSeconds(seconds) },
                 Modifier.weight(1f).height(56.dp),
-                filled = settings.devSeconds == seconds, enabled = free,
+                filled = settings.devSeconds == seconds, enabled = !dev.running,
             )
         }
         val custom = settings.devSeconds !in PRESETS
         DarkroomButton(
             if (custom) ClockTime.format(settings.devSeconds) else "SET", 22.dp,
-            {
-                model.setDevSeconds(settings.devSeconds)
-                model.open(Overlay.DEV_TIME)
-            },
-            Modifier.weight(1f).height(56.dp), filled = custom, enabled = free,
+            { model.open(Overlay.DEV_TIME) },
+            Modifier.weight(1f).height(56.dp), filled = custom, enabled = !dev.running,
         )
     }
     Spacer(Modifier.height(12.dp))
-    Row(
-        Modifier.fillMaxWidth().height(BIG_BUTTON_HEIGHT),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        PictoButton(
-            if (dev.running) "Pause" else "Play", Modifier.weight(2f),
-            filled = true, onClick = model::toggleDev,
-        ) { if (dev.running) pause(it) else play(it) }
-        PictoButton(
-            "Stop", Modifier.weight(1f), enabled = !dev.idle, onClick = model::stopDev,
-        ) { stop(it) }
-    }
+    DevButton(model, dev.running)
     Spacer(Modifier.height(FOOTER_HEIGHT))
 }
 
-/** One turn is 60 s. Dark red filling, so the clock gives little light and the digits stand out. */
+/** One turn is the whole time. Dark red filling, so the clock gives little light. */
 @Composable
 private fun DevClock(model: MainViewModel, dev: DevState, setSeconds: Int, modifier: Modifier) {
     val now = tickingNow(model, dev.running)
     val total = dev.totalSeconds ?: setSeconds
-    val elapsedMs = dev.elapsedMs(now)
-    val remaining = if (dev.idle) total else remainingSeconds(dev, now)
+    val remaining = if (dev.running) remainingSeconds(dev, now) else total
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
         val side = min(maxWidth, maxHeight)
-        val turn = when {
-            dev.finished && total % 60 == 0 -> 1f
-            else -> (elapsedMs % 60_000) / 60_000f
-        }
+        val turn = dev.elapsedMs(now) / (total * 1000f)
         Canvas(
             Modifier.size(side).pointerInput(model) {
                 detectTapGestures(onLongPress = { model.open(Overlay.DEV_TIME) })
@@ -140,12 +127,14 @@ private fun DevClock(model: MainViewModel, dev: DevState, setSeconds: Int, modif
             val inner = Size(size.width - 2 * ring, size.height - 2 * ring)
             drawArc(Darkroom.Dark, -90f, 360f * turn, useCenter = true, inset, inner)
             drawCircle(Darkroom.Dim, inner.width / 2, style = Stroke(ring))
-            val mark = 26.dp.toPx()
-            for (y in listOf(ring, size.height - ring - mark)) {
-                drawLine(
-                    Darkroom.Red, Offset(center.x, y), Offset(center.x, y + mark),
-                    strokeWidth = 5.dp.toPx(),
-                )
+            // The start and every full minute.
+            for (second in 0 until total step 60) {
+                rotate(360f * second / total) {
+                    drawLine(
+                        Darkroom.Red, Offset(center.x, ring), Offset(center.x, ring + 22.dp.toPx()),
+                        strokeWidth = 5.dp.toPx(),
+                    )
+                }
             }
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -158,31 +147,44 @@ private fun DevClock(model: MainViewModel, dev: DevState, setSeconds: Int, modif
     }
 }
 
+/** A tap plays. The running timer stops only when held, while the button fills from the left. */
 @Composable
-private fun PictoButton(
-    name: String,
-    modifier: Modifier,
-    filled: Boolean = false,
-    enabled: Boolean = true,
-    onClick: () -> Unit,
-    picture: DrawScope.(Color) -> Unit,
-) {
-    val color = when {
-        !enabled -> Darkroom.Dark
-        filled -> Darkroom.Black
-        else -> Darkroom.Red
-    }
+private fun DevButton(model: MainViewModel, running: Boolean) {
+    val holdSince by model.devHold.collectAsStateWithLifecycle()
+    val now = tickingNow(model, holdSince != null)
+    val held = holdSince?.let { ((now - it) / MainViewModel.DEV_HOLD_MS.toFloat()).coerceIn(0f, 1f) } ?: 0f
+    val isRunning by rememberUpdatedState(running)
     Box(
-        modifier
-            .fillMaxSize()
+        Modifier
+            .fillMaxWidth()
+            .height(BIG_BUTTON_HEIGHT)
             .clip(Corner)
-            .background(if (filled) Darkroom.Red else Darkroom.Black)
-            .border(3.dp, if (enabled) Darkroom.Red else Darkroom.Dark, Corner)
-            .clickable(null, null, enabled = enabled, role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = name },
+            .border(3.dp, Darkroom.Red, Corner)
+            .pointerInput(model) {
+                awaitEachGesture {
+                    awaitFirstDown()
+                    if (isRunning) {
+                        model.pressDev()
+                        try {
+                            waitForUpOrCancellation()
+                        } finally {
+                            model.releaseDev()
+                        }
+                    } else if (waitForUpOrCancellation() != null) {
+                        model.pressDev()
+                    }
+                }
+            }
+            .semantics {
+                role = Role.Button
+                contentDescription = if (running) "Hold to stop" else "Play"
+            },
         contentAlignment = Alignment.Center,
     ) {
-        Canvas(Modifier.size(60.dp)) { picture(color) }
+        Canvas(Modifier.fillMaxSize()) {
+            drawRect(Darkroom.Dark, size = Size(size.width * held, size.height))
+        }
+        Canvas(Modifier.size(60.dp)) { if (running) drawRect(Darkroom.Red) else play(Darkroom.Red) }
     }
 }
 
@@ -195,14 +197,6 @@ private fun DrawScope.play(color: Color) {
     }
     drawPath(triangle, color)
 }
-
-private fun DrawScope.pause(color: Color) {
-    val bar = Size(size.width * 0.32f, size.height)
-    drawRect(color, Offset.Zero, bar)
-    drawRect(color, Offset(size.width - bar.width, 0f), bar)
-}
-
-private fun DrawScope.stop(color: Color) = drawRect(color)
 
 /** The custom time, set the same way as in PRINT. */
 @Composable
@@ -234,11 +228,11 @@ internal fun DevTimePanel(model: MainViewModel, settings: AppSettings, screen: S
             Spacer(Modifier.height(8.dp))
             Label("STEP OF − AND +", 14.dp, color = Darkroom.Dim)
             Spacer(Modifier.height(4.dp))
-            Choices(DEV_STEPS.map { it to "$it s" }, screen.devStep, model::selectDevStep)
+            Choices(DEV_STEPS.map { it to "$it s" }, screen.devStep, onSelect = model::selectDevStep)
             Spacer(Modifier.height(12.dp))
-            DarkroomButton(
+            ActionButton(
                 "DONE", 42.dp, model::close,
-                Modifier.fillMaxWidth().height(BIG_BUTTON_HEIGHT), filled = true,
+                Modifier.fillMaxWidth().height(BIG_BUTTON_HEIGHT),
             )
             Spacer(Modifier.height(FOOTER_HEIGHT))
         }

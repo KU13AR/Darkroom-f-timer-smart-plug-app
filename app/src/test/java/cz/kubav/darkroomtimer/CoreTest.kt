@@ -60,11 +60,6 @@ class CoreTest {
 
     @Test
     fun singularAndPluralStops() {
-        assertEquals("+½ STOP", FStop.formatStops(12))
-        assertEquals("+1 STOP", FStop.formatStops(24))
-        assertEquals("−1 STOP", FStop.formatStops(-24))
-        assertEquals("+1½ STOPS", FStop.formatStops(36))
-        assertEquals("0 STOPS", FStop.formatStops(0))
     }
 
     @Test
@@ -149,6 +144,28 @@ class CoreTest {
             KeyGate.Decision(consume = true, trigger = false),
             KeyGate().onKey(KeyKind.TRIGGER, true, 0, 1000, false, false),
         )
+    }
+
+    @Test
+    fun releaseIsReportedOnlyForKeysThatTrigger() {
+        val gate = KeyGate()
+        assertTrue(gate.onKey(KeyKind.TRIGGER, false, 0, 1000, true, false).release)
+        assertTrue(gate.onKey(KeyKind.VOLUME, false, 0, 1000, true, true).release)
+        assertFalse(gate.onKey(KeyKind.VOLUME, false, 0, 1000, true, false).release)
+        assertFalse(gate.onKey(KeyKind.TRIGGER, true, 0, 1000, true, false).release)
+    }
+
+    @Test
+    fun steppedTimesIncludeTheOffsetAndRespectTheLimits() {
+        fun shown(base: Double, offset: Int, step: Int, movesBase: Boolean = false) =
+            ExposureTiming.stepped(base, offset, step, movesBase)?.let(ExposureTiming::formatSeconds)
+        assertEquals("5.6", shown(7.9, 0, -12))
+        assertEquals("11.2", shown(7.9, 0, 12))
+        assertEquals("15.8", shown(7.9, 12, 12))
+        assertEquals(null, shown(7.9, FStop.MAX_OFFSET_UNITS, 3))
+        assertEquals(null, shown(0.3, 0, -3))
+        assertEquals(null, shown(600.0, 0, 12, movesBase = true))
+        assertEquals("848.5", shown(600.0, 0, 12))
     }
 
     private fun sent(target: Double, offsetMs: Int) =

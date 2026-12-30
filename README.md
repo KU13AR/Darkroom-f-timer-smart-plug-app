@@ -3,7 +3,7 @@
 An offline f-stop enlarger timer for Android. It switches the enlarger through a Shelly Gen2+ smart plug
 (primary target: Shelly Plug M Gen3) over local Wi-Fi. No cloud, no account.
 
-Available now: PRINT, FOCUS and TEST STRIP (in seconds or in stops) and DEV, a timer for developing paper. Dodge & burn and split-grade come later.
+Available now: PRINT, FOCUS and TEST (test strips, in seconds or in stops) and DEV, a timer for developing paper. Dodge & burn and split-grade come later.
 
 ## Build and install
 
@@ -29,7 +29,8 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
    - AUTO TIMER ON: the plug has its own timer, which would spoil exposures. Use the button to disable it.
    - AUTH ERROR: the plug has a password. Remove it for now; login comes in Phase 4.
    - BAD GEN1: first-generation plugs are not supported.
-4. Recommended: turn on STAY OFF AFTER POWER LOSS. The plug keeps it even after you turn the switch off in the app.
+4. Keep STAY OFF AFTER POWER LOSS on. It is the default of a new install; after an update from 0.1.0 turn it on yourself.
+   The plug keeps it even after you turn the switch off in the app.
    PLUG LED (RED) is on by default: a dim red light whether the lamp is on or off. Turn it off if it fogs your paper;
    include it in the fog test below.
 5. Test with the lamp but **without paper**: START, STOP, FOCUS, and switching the phone's Wi-Fi off mid-exposure.
@@ -53,14 +54,14 @@ the app shows PLUG TIMER SET TO ... and CHECK PAPER.
 
 ## Safelight fog test
 
-A red screen is not automatically safe for your paper. Put a coin on a piece of your paper at the real working
+A red screen is not automatically safe for your paper. Repeat this test after updating to 0.2.0: its dim reds are lighter. Put a coin on a piece of your paper at the real working
 distance from the phone, at your working brightness, for as long as a print takes, then develop it. If the coin
 leaves an outline, lower the brightness or move the phone away. Repeat for every paper type. Panchromatic
 materials must not see the screen at all.
 
 ## Test strip
 
-1. In TEST STRIP tap BASE to enter the middle time, and the box next to it to choose 3, 5 or 7 strips, the step between strips and the mode.
+1. In TEST tap BASE to enter the middle time, and the box next to it to choose 3, 5 or 7 strips, the step between strips and the mode.
    With LINEAR the strips are 0.5, 1, 2 or 5 seconds apart, with F-STOP 1, ½, ⅓, ¼ or ⅛ stop.
 2. START exposes one strip and then waits. Between strips the app says what to cover.
    - CUMULATIVE: strip 1 is exposed with the whole paper open; then cover one more strip each time.
@@ -78,10 +79,11 @@ continuous print can come out slightly darker. SEPARATE avoids this and is the b
 
 ## DEV: developing paper
 
-Choose 1:00, 1:30, 2:00 or SET your own time from 0:30 to 10:00, then press play. One turn of the clock is 60 s, with a
-mark at the half minute. The large number is the time left. There is one beep every 30 s, a different one every full
-minute, and the end signal sounds three times. The timer keeps running on the other tabs and the DEV tab shows the time
-left. Keep the app open: Android may delay the beeps when the phone sleeps.
+Choose 1:00, 1:30, 2:00 or SET your own time from 0:30 to 10:00, then press play. One turn of the clock is the
+whole time, with a mark at every full minute. The large number is the time left. To stop, hold the square for 0.7 s; a
+short tap does nothing. There is no pause. There is one beep every 30 s, a different one every full
+minute, and the end signal sounds three times. DONE stays until the next start. The timer keeps running on the other tabs and
+the DEV tab shows the time left. Keep the app open: Android may delay the beeps when the phone sleeps.
 
 ## Controls
 
@@ -92,8 +94,24 @@ left. Keep the app open: Android may delay the beeps when the phone sleeps.
 | LINEAR / F-STOP | Seconds or stops, for the time and for the strips |
 | Tap − or +, or hold it | One step, or continuous change |
 | Hold the big time, tap BASE or ENTER TIME | Keypad |
-| ENTER, NUMPAD ENTER, SPACE | START / STOP |
+| ENTER, NUMPAD ENTER, SPACE, and volume keys if enabled | START / STOP; in DEV press to start, hold to stop |
 | Leave FOCUS, open SETTINGS or leave the app | The focus light goes off |
+
+## Reporting a problem
+
+SETTINGS > DIAGNOSTICS copies the versions, plug details and relay offset, without addresses or the Wi-Fi name. Open an
+issue at https://github.com/KU13AR/Darkroom-f-timer-smart-plug-app. From Android 13 on, copying shows a bright system
+panel that the app cannot hide: do it away from open paper.
+
+## When something goes wrong
 
 CHECK PAPER means that the exposure cannot be trusted. The app never repeats an exposure by itself.
 STOP FAILED means that the plug does not answer and the lamp may be on: pull the plug if it stays lit.
+
+## License
+
+Made for the darkroom community. Copyright (C) 2026 KU13AR.
+
+This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public
+License, version 3 or later, as published by the Free Software Foundation. It comes WITHOUT ANY WARRANTY. See
+[LICENSE](LICENSE).
