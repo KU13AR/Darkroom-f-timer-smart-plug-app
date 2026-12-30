@@ -2,6 +2,7 @@ package cz.kubav.darkroomtimer.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.LocalOverscrollFactory
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -44,7 +45,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
@@ -75,8 +78,10 @@ import cz.kubav.darkroomtimer.ui.components.DarkroomDialog
 import cz.kubav.darkroomtimer.ui.components.DarkroomKeypad
 import cz.kubav.darkroomtimer.ui.components.Label
 import cz.kubav.darkroomtimer.ui.components.StepButton
+import cz.kubav.darkroomtimer.ui.components.StepSlider
 import cz.kubav.darkroomtimer.ui.components.blockTouches
 import cz.kubav.darkroomtimer.ui.theme.Darkroom
+import kotlin.math.floor
 import kotlinx.coroutines.delay
 
 @Composable
@@ -103,7 +108,7 @@ fun DarkroomRoot(model: MainViewModel) {
                 Overlay.SETTINGS -> SettingsScreen(model, s, plug)
                 Overlay.BASE -> BasePanel(model, s, screen, plug)
                 Overlay.TIME_KEYPAD -> TimeKeypad(model, s)
-                Overlay.STRIP_SETUP -> StripSetupSheet(model, s.stripSetup)
+                Overlay.STRIP_SETUP -> StripSetupSheet(model, s.stripSetup, s.baseSeconds)
                 Overlay.LEAVE_TEST -> LeaveTestDialog(model, plug)
                 Overlay.DEV_TIME -> DevTimePanel(model, s, screen)
                 Overlay.DEV_KEYPAD -> DevKeypad(model, s)
@@ -516,67 +521,104 @@ private fun ColumnScope.TestStripPane(
         val hint = test?.cardHint?.takeIf { !plug.stoppable }
         Label(hint ?: problem ?: " ", if (hint != null) 20.dp else 17.dp, Modifier.height(26.dp))
         val target = ExposureTiming.formatSeconds(rows[next].targetSeconds)
-        val now = tickingNow(model, gapEndsAt != null)
-        val gapSeconds = gapEndsAt?.let { ((it - now + 999) / 1000).coerceAtLeast(0).toString() }
         val place = "STRIP ${next + 1}/${setup.count}"
         Label(
-            if (gapSeconds != null) "LAMP OFF · $place IN" else "$place · TARGET $target s",
+            if (gapEndsAt != null) "LAMP OFF · $place IN" else "$place · TARGET $target s",
             15.dp, color = Darkroom.Dim,
-        )
-        BigTime(
-            shownSeconds(model, plug) ?: rows[next].firingSeconds,
-            Modifier.fillMaxWidth().weight(1f), countdown = gapSeconds,
         )
     }
     val cumulative = setup.mode == StripMode.CUMULATIVE
-    StripCells(if (setup.linear) "STEP" else "STOP", "TOTAL", if (cumulative) "DELTA" else "", 13.dp, Darkroom.Dim)
-    Spacer(Modifier.height(4.dp))
-    Column(if (picking) Modifier.weight(1f) else Modifier) {
-        rows.forEachIndexed { i, row ->
-            val picked = picking && screen.pickedStrip == i
-            val color = when {
-                picked -> Darkroom.Black
-                // Never exposed, so it cannot be picked.
-                picking && i >= next -> Darkroom.Off
-                else -> Darkroom.Red
-            }
-            val last = when {
-                !picking && i < next -> "DONE"
-                picking && i >= next -> "–"
-                cumulative && i > 0 -> "+${ExposureTiming.formatSeconds(row.firingSeconds)} s"
-                else -> ""
-            }
-            val height = if (picking) {
-                Modifier.weight(1f, fill = false).height(68.dp).padding(vertical = 2.dp)
-            } else {
-                Modifier.height(if (rows.size > 5) 34.dp else 40.dp)
-            }
-            Box(
-                height
-                    .fillMaxWidth()
-                    .clip(Corner)
-                    .background(if (picked) Darkroom.Red else Darkroom.Black)
-                    .then(
-                        when {
-                            picking && i < next -> Modifier
-                                .border(1.5.dp, Darkroom.Dim, Corner)
-                                .clickable(null, null, role = Role.Button) { model.pickStrip(i) }
-                            !picking && i == next -> Modifier.border(2.dp, Darkroom.Red, Corner)
-                            else -> Modifier
-                        },
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                StripCells(
-                    row.label,
-                    "${ExposureTiming.formatSeconds(row.targetSeconds)} s",
-                    last, if (picking) 23.dp else 20.dp, color,
-                    marker = !picking && i == next,
+    BoxWithConstraints(Modifier.weight(1f)) {
+        val space = maxHeight - TABLE_HEADER
+        val room = if (picking) space else space - MIN_TIME_HEIGHT
+        val rowHeight = when {
+            // Large rows to tap, smaller ones before the table has to scroll.
+            picking -> (room / rows.size).coerceIn(52.dp, 68.dp)
+            else -> (room / rows.size).coerceIn(34.dp, 40.dp)
+        }
+        val fitting = room / rowHeight
+        val tableHeight = when {
+            fitting >= rows.size -> rowHeight * rows.size
+            picking -> room
+            // Half a row at the edge shows that there are more.
+            else -> rowHeight * (floor(fitting - 0.5f).coerceAtLeast(1f) + 0.5f)
+        }
+        Column {
+            if (!picking) {
+                BigTime(
+                    shownSeconds(model, plug) ?: rows[next].firingSeconds,
+                    Modifier.fillMaxWidth().weight(1f),
+                    countdown = gapSeconds(model, gapEndsAt)?.toString(),
                 )
+            }
+            StripCells(
+                if (setup.linear) "STEP" else "STOP", "TOTAL", if (cumulative) "DELTA" else "",
+                13.dp, Darkroom.Dim, Modifier.height(TABLE_HEADER),
+            )
+            val scroll = rememberScrollState()
+            val density = LocalDensity.current
+            // Also after START, in case the user has scrolled away from the current strip.
+            LaunchedEffect(next, picking, plug.stoppable, tableHeight) {
+                val middle = rowHeight * next - (tableHeight - rowHeight) / 2
+                scroll.animateScrollTo(if (picking) 0 else with(density) { middle.roundToPx() }.coerceAtLeast(0))
+            }
+            Column(Modifier.height(tableHeight).verticalScroll(scroll)) {
+                rows.forEachIndexed { i, row ->
+                    val picked = picking && screen.pickedStrip == i
+                    val color = when {
+                        picked -> Darkroom.Black
+                        // Never exposed, so it cannot be picked.
+                        picking && i >= next -> Darkroom.Off
+                        else -> Darkroom.Red
+                    }
+                    val last = when {
+                        !picking && i < next -> "DONE"
+                        picking && i >= next -> "–"
+                        cumulative && i > 0 -> "+${ExposureTiming.formatSeconds(row.firingSeconds)} s"
+                        else -> ""
+                    }
+                    Box(
+                        Modifier
+                            .height(rowHeight)
+                            .padding(vertical = if (picking) 2.dp else 0.dp)
+                            .fillMaxWidth()
+                            .clip(Corner)
+                            .background(if (picked) Darkroom.Red else Darkroom.Black)
+                            .then(
+                                when {
+                                    picking && i < next -> Modifier
+                                        .border(1.5.dp, Darkroom.Dim, Corner)
+                                        .clickable(null, null, role = Role.Button) { model.pickStrip(i) }
+                                    !picking && i == next -> Modifier.border(2.dp, Darkroom.Red, Corner)
+                                    else -> Modifier
+                                },
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        StripCells(
+                            row.label,
+                            "${ExposureTiming.formatSeconds(row.targetSeconds)} s",
+                            last, if (picking) 23.dp else 20.dp, color,
+                            marker = !picking && i == next,
+                        )
+                    }
+                }
             }
         }
     }
     Spacer(Modifier.height(8.dp))
+}
+
+private val TABLE_HEADER = 20.dp
+
+/** The countdown stays readable; a longer table scrolls. */
+private val MIN_TIME_HEIGHT = 80.dp
+
+/** Seconds of darkness left before AUTO fires the next strip. */
+@Composable
+private fun gapSeconds(model: MainViewModel, endsAt: Long?): Long? {
+    val now = tickingNow(model, endsAt != null)
+    return endsAt?.let { ((it - now + 999) / 1000).coerceAtLeast(0) }
 }
 
 @Composable
@@ -586,9 +628,10 @@ private fun StripCells(
     last: String,
     size: Dp,
     color: Color,
+    modifier: Modifier = Modifier,
     marker: Boolean = false,
 ) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Label(if (marker) "▶" else "", 14.dp, Modifier.width(26.dp), color, TextAlign.Center)
         Label(stop, size, Modifier.weight(1f), color)
         Label(total, size, Modifier.weight(1.2f), color, TextAlign.Center)
@@ -598,18 +641,30 @@ private fun StripCells(
 
 @Composable
 private fun RowScope.Tile(weight: Float, name: String, value: String, enabled: Boolean, onClick: () -> Unit) {
-    Column(
+    Box(
         Modifier
             .weight(weight)
             .height(72.dp)
             .clip(Corner)
             .border(1.5.dp, if (enabled) Darkroom.Dim else Darkroom.Off, Corner)
             .clickable(null, null, enabled = enabled, role = Role.Button, onClick = onClick),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
+        contentAlignment = Alignment.Center,
     ) {
-        Label(name, 13.dp, color = Darkroom.Dim)
-        Label(value, 20.dp, color = if (enabled) Darkroom.Red else Darkroom.Dim)
+        val color = if (enabled) Darkroom.Red else Darkroom.Dim
+        Column(Modifier.padding(end = 18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Label(name, 13.dp, color = Darkroom.Dim)
+            Label(value, 18.dp, color = color)
+        }
+        // Opens an editor.
+        Canvas(Modifier.align(Alignment.CenterEnd).padding(end = 8.dp).size(13.dp, 9.dp)) {
+            val down = Path().apply {
+                moveTo(0f, 0f)
+                lineTo(size.width, 0f)
+                lineTo(size.width / 2, size.height)
+                close()
+            }
+            drawPath(down, color)
+        }
     }
 }
 
@@ -645,7 +700,7 @@ private fun TestStripButtons(
 }
 
 @Composable
-private fun StripSetupSheet(model: MainViewModel, setup: StripSetup) {
+private fun StripSetupSheet(model: MainViewModel, setup: StripSetup, baseSeconds: Double) {
     Column(Modifier.fillMaxSize().background(Darkroom.Black).blockTouches()) {
         // Scrolls on small phones; DONE stays in sight.
         Column(
@@ -655,8 +710,14 @@ private fun StripSetupSheet(model: MainViewModel, setup: StripSetup) {
             Label("TEST STRIP SETUP", 22.dp, Modifier.fillMaxWidth(), align = TextAlign.Center)
             Spacer(Modifier.height(8.dp))
             SetupGroup("STRIPS")
-            Choices(StripSetup.COUNTS.map { it to "$it" }, setup.count) { count ->
-                model.editStrip { it.copy(count = count) }
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Label("${setup.count}", 60.dp)
+                StepSlider(
+                    "Number of strips", StripSetup.COUNTS, setup.count,
+                    { count -> model.editStrip { it.copy(count = count) } },
+                )
+                val longest = StripTest.longest(baseSeconds, setup)
+                Label("LONGEST ${ExposureTiming.formatSeconds(longest)} s", 20.dp)
             }
             if (setup.linear) {
                 SetupGroup("STEP BETWEEN STRIPS (SECONDS)")
@@ -672,7 +733,10 @@ private fun StripSetupSheet(model: MainViewModel, setup: StripSetup) {
             }
             SetupGroup("BASE IS")
             Choices(
-                listOf(StripAnchor.CENTERED to "THE MIDDLE STRIP", StripAnchor.UPWARD to "STRIP 1"),
+                listOf(
+                    StripAnchor.CENTERED to if (setup.count % 2 == 1) "THE MIDDLE STRIP" else "STRIP ${setup.count / 2 + 1}",
+                    StripAnchor.UPWARD to "STRIP 1",
+                ),
                 setup.anchor,
             ) { anchor -> model.editStrip { it.copy(anchor = anchor) } }
             SetupGroup("EXPOSURES")
@@ -852,19 +916,31 @@ private fun Banners(
 private fun EmergencyOff(model: MainViewModel) {
     Column(
         Modifier.fillMaxSize().background(Darkroom.Black).blockTouches(),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Spacer(Modifier.height(32.dp))
-        Label("STOP FAILED", 44.dp)
-        Label(
-            "THE ENLARGER MAY BE ON.\nSTILL SENDING OFF.\nUNPLUG IT IF IT STAYS LIT.",
-            20.dp, color = Darkroom.Dim, align = TextAlign.Center, maxLines = 4,
-        )
+        Column(
+            Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterVertically),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Label("STOP FAILED", 44.dp)
+            Label(
+                "THE ENLARGER MAY BE ON.\nSTILL SENDING OFF.\nUNPLUG IT IF IT STAYS LIT.",
+                20.dp, align = TextAlign.Center, maxLines = 4,
+            )
+        }
+        // Far from OFF, which is tapped in a hurry.
         DarkroomButton(
-            "OFF", 96.dp, model::stop,
-            Modifier.fillMaxWidth().weight(1f), filled = true,
+            "LIGHT IS OFF", 24.dp, model::lightIsOff,
+            Modifier.fillMaxWidth().height(72.dp),
         )
+        Spacer(Modifier.height(48.dp))
+        // In the place of STOP.
+        ActionButton(
+            "OFF", 64.dp, model::stop,
+            Modifier.fillMaxWidth().height(BIG_BUTTON_HEIGHT),
+        )
+        Spacer(Modifier.height(FOOTER_HEIGHT))
     }
 }
 

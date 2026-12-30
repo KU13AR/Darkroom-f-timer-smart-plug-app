@@ -19,8 +19,9 @@ import org.junit.Test
 class DevTimerTest {
     private class Rig(private val test: TestScope) {
         val cues = mutableListOf<Pair<Cue, Long>>()
+        var repeat = false
         val timer = DevTimer(
-            test.backgroundScope, { test.currentTime }, { cues += it to test.currentTime / 1000 },
+            test.backgroundScope, { test.currentTime }, { cues += it to test.currentTime / 1000 }, { repeat },
         )
         val state get() = timer.state.value
         val elapsed get() = state.elapsedMs(test.currentTime)
@@ -92,5 +93,114 @@ class DevTimerTest {
         assertEquals("0:05", ClockTime.typed("5"))
         assertEquals("12:34", ClockTime.typed("1234"))
         assertEquals("1:05", ClockTime.format(65))
+    }
+
+    @Test
+    fun oneTapStopsAndRemembersTheElapsedTime() = rig {
+        timer.press(120)
+        pass(84_300)
+        assertTrue(state.running)
+        timer.press(120)
+        assertFalse(state.running)
+        assertEquals(84_300L, state.stoppedAfterMs)
+        pass(5000)
+        assertEquals(84_300L, state.stoppedAfterMs)
+        timer.press(120)
+        assertTrue(state.running)
+        assertNull(state.stoppedAfterMs)
+    }
+
+    @Test
+    fun doubleTapCountsAsOneTap() = rig {
+        timer.press(60)
+        pass(300)
+        timer.press(60)
+        assertTrue(state.running)
+        pass(299)
+        timer.press(60)
+        assertTrue(state.running)
+        pass(1)
+        timer.press(60)
+        assertFalse(state.running)
+        pass(300)
+        timer.press(60)
+        assertFalse(state.running)
+        pass(300)
+        timer.press(60)
+        assertTrue(state.running)
+    }
+
+    @Test
+    fun stopJustAfterTheEndDoesNotStartAgain() = rig {
+        timer.press(30)
+        pass(30_200)
+        timer.press(30)
+        assertTrue(state.finished)
+        pass(600)
+        timer.press(30)
+        assertTrue(state.running)
+    }
+
+    @Test
+    fun clearForgetsTheEndButNeverStops() = rig {
+        timer.press(60)
+        pass(1000)
+        timer.clear()
+        assertTrue(state.running)
+        timer.stop()
+        timer.clear()
+        assertNull(state.stoppedAfterMs)
+    }
+
+    @Test
+    fun twelveRoundsStayOnTheOriginalStart() = rig {
+        repeat = true
+        timer.press(60)
+        pass(12 * 60_000L + 24_000)
+        assertEquals(12, state.roundsDone)
+        assertEquals(24_000, elapsed)
+        assertEquals(12 * 60_000L + 24_000, state.totalElapsedMs(12 * 60_000L + 24_000))
+        val expected = (0 until 12).flatMap {
+            listOf(Cue.DEV_HALF to it * 60L + 30, Cue.DEV_END to it * 60L + 60)
+        }
+        assertEquals(expected, cues)
+        timer.press(60)
+        assertEquals(12 * 60_000L + 24_000, state.stoppedAfterMs)
+        pass(120_000)
+        assertEquals(expected, cues)
+    }
+
+    @Test
+    fun repeatSwitchedOffEndsAfterTheCurrentRound() = rig {
+        repeat = true
+        timer.press(90)
+        pass(200_000)
+        assertEquals(2, state.roundsDone)
+        repeat = false
+        pass(69_000)
+        assertTrue(state.running)
+        pass(1000)
+        assertTrue(state.finished)
+        pass(200_000)
+        assertEquals(listOf(90L, 180L, 270L), cues.filter { it.first == Cue.DEV_END }.map { it.second })
+    }
+
+    @Test
+    fun lateWakeUpsDoNotAddUpAndMissedRoundsAreCounted() = runTest {
+        // Every wait ends 400 ms late, and once the phone sleeps through more than two rounds.
+        var slept = 0L
+        val ends = mutableListOf<Long>()
+        val now = { currentTime + slept }
+        val timer = DevTimer(backgroundScope, { now() / 400 * 400 }, { if (it == Cue.DEV_END) ends += now() }) { true }
+        timer.press(70)
+        advanceTimeBy(10 * 70_000L + 1000)
+        runCurrent()
+        assertEquals(10, ends.size)
+        ends.forEachIndexed { i, at -> assertTrue("$at", at - (i + 1) * 70_000L in 0..400) }
+        slept = 150_000
+        advanceTimeBy(70_000)
+        runCurrent()
+        assertEquals(13, timer.state.value.roundsDone)
+        assertEquals(now() / 400 * 400, timer.state.value.totalElapsedMs(now() / 400 * 400))
     }
 }

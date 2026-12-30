@@ -36,6 +36,8 @@ data class EnlargerState(
     val checkPaper: Boolean = false,
     val bulbCheck: Boolean = false,
     val verifyPlug: Boolean = false,
+    /** STOP FAILED was left by hand; OFF is still being sent and nothing may be exposed. */
+    val offPending: Boolean = false,
     val ledUnsupported: Boolean = false,
     /** When the plug ends the focus light by itself; meaningful only in [Phase.Focus]. */
     val focusEndsAtMs: Long = 0,

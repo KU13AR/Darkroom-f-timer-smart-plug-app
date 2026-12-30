@@ -3,10 +3,8 @@ package cz.kubav.darkroomtimer.ui
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -24,7 +22,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,9 +35,11 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsPropertyReceiver
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -86,7 +85,7 @@ internal fun remainingSeconds(dev: DevState, now: Long): Int {
 internal fun ColumnScope.DevPane(model: MainViewModel, settings: AppSettings) {
     val dev by model.dev.collectAsStateWithLifecycle()
     Spacer(Modifier.height(12.dp))
-    DevClock(model, dev, settings.devSeconds, Modifier.fillMaxWidth().weight(1f))
+    DevClock(model, dev, settings, Modifier.fillMaxWidth().weight(1f))
     Spacer(Modifier.height(12.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         PRESETS.forEach { seconds ->
@@ -104,15 +103,18 @@ internal fun ColumnScope.DevPane(model: MainViewModel, settings: AppSettings) {
         )
     }
     Spacer(Modifier.height(12.dp))
-    DevButton(model, dev.running)
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        DevButton(model, dev.running, Modifier.weight(3f))
+        RepeatButton(model, settings.devRepeat, Modifier.weight(1f))
+    }
     Spacer(Modifier.height(FOOTER_HEIGHT))
 }
 
 /** One turn is the whole time. Dark red filling, so the clock gives little light. */
 @Composable
-private fun DevClock(model: MainViewModel, dev: DevState, setSeconds: Int, modifier: Modifier) {
+private fun DevClock(model: MainViewModel, dev: DevState, settings: AppSettings, modifier: Modifier) {
     val now = tickingNow(model, dev.running)
-    val total = dev.totalSeconds ?: setSeconds
+    val total = dev.totalSeconds ?: settings.devSeconds
     val remaining = if (dev.running) remainingSeconds(dev, now) else total
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
         val side = min(maxWidth, maxHeight)
@@ -139,52 +141,78 @@ private fun DevClock(model: MainViewModel, dev: DevState, setSeconds: Int, modif
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Label(ClockTime.format(remaining), side * 0.30f)
-            Label(
-                if (dev.finished) "DONE" else "ELAPSED ${ClockTime.format(total - remaining)}",
-                side * 0.07f,
-            )
+            val sofar = ClockTime.format((dev.totalElapsedMs(now) / 1000).toInt())
+            val stopped = dev.stoppedAfterMs
+            val rounds = dev.running && (settings.devRepeat || dev.roundsDone > 0)
+            val note = when {
+                dev.finished -> "DONE"
+                stopped != null -> "STOPPED AT ${ClockTime.format((stopped / 1000).toInt())}"
+                rounds -> "ROUND ${dev.roundsDone + 1} · TOTAL $sofar"
+                else -> "ELAPSED $sofar"
+            }
+            Label(note, side * if (rounds) 0.06f else 0.07f)
         }
     }
 }
 
-/** A tap plays. The running timer stops only when held, while the button fills from the left. */
+/** One tap plays, one tap stops. */
 @Composable
-private fun DevButton(model: MainViewModel, running: Boolean) {
-    val holdSince by model.devHold.collectAsStateWithLifecycle()
-    val now = tickingNow(model, holdSince != null)
-    val held = holdSince?.let { ((now - it) / MainViewModel.DEV_HOLD_MS.toFloat()).coerceIn(0f, 1f) } ?: 0f
-    val isRunning by rememberUpdatedState(running)
+private fun DevButton(model: MainViewModel, running: Boolean, modifier: Modifier) =
+    IconButton(modifier, filled = false, model::pressDev, { contentDescription = if (running) "Stop" else "Play" }) {
+        if (running) drawRect(it) else play(it)
+    }
+
+@Composable
+private fun RepeatButton(model: MainViewModel, on: Boolean, modifier: Modifier) =
+    IconButton(
+        modifier, filled = on, model::toggleDevRepeat,
+        {
+            contentDescription = "Repeat"
+            toggleableState = ToggleableState(on)
+        },
+    ) { repeatArrow(it) }
+
+@Composable
+private fun IconButton(
+    modifier: Modifier,
+    filled: Boolean,
+    onClick: () -> Unit,
+    describe: SemanticsPropertyReceiver.() -> Unit,
+    icon: DrawScope.(Color) -> Unit,
+) {
     Box(
-        Modifier
-            .fillMaxWidth()
+        modifier
             .height(BIG_BUTTON_HEIGHT)
             .clip(Corner)
+            .background(if (filled) Darkroom.Red else Darkroom.Black)
             .border(3.dp, Darkroom.Red, Corner)
-            .pointerInput(model) {
-                awaitEachGesture {
-                    awaitFirstDown()
-                    if (isRunning) {
-                        model.pressDev()
-                        try {
-                            waitForUpOrCancellation()
-                        } finally {
-                            model.releaseDev()
-                        }
-                    } else if (waitForUpOrCancellation() != null) {
-                        model.pressDev()
-                    }
-                }
-            }
-            .semantics {
-                role = Role.Button
-                contentDescription = if (running) "Hold to stop" else "Play"
-            },
+            .clickable(null, null, role = Role.Button, onClick = onClick)
+            .semantics(properties = describe),
         contentAlignment = Alignment.Center,
     ) {
-        Canvas(Modifier.fillMaxSize()) {
-            drawRect(Darkroom.Dark, size = Size(size.width * held, size.height))
+        Canvas(Modifier.size(54.dp)) { icon(if (filled) Darkroom.Black else Darkroom.Red) }
+    }
+}
+
+/** An open circle, clockwise, with an arrowhead at its end. */
+private fun DrawScope.repeatArrow(color: Color) {
+    val line = 6.dp.toPx()
+    val head = 11.dp.toPx()
+    val radius = size.width / 2 - head * 0.75f
+    drawArc(
+        color, -30f, 300f, useCenter = false,
+        topLeft = Offset(center.x - radius, center.y - radius), size = Size(2 * radius, 2 * radius),
+        style = Stroke(line),
+    )
+    rotate(-90f) {
+        val end = Offset(center.x + radius, center.y)
+        val arrow = Path().apply {
+            moveTo(end.x - head, end.y)
+            lineTo(end.x + head, end.y)
+            lineTo(end.x, end.y + head * 1.4f)
+            close()
         }
-        Canvas(Modifier.size(60.dp)) { if (running) drawRect(Darkroom.Red) else play(Darkroom.Red) }
+        drawPath(arrow, color)
     }
 }
 

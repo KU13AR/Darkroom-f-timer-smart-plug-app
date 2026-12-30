@@ -14,6 +14,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import cz.kubav.darkroomtimer.core.ClockTime
 import cz.kubav.darkroomtimer.core.SeenPlug
+import cz.kubav.darkroomtimer.core.StopFailure
 import cz.kubav.darkroomtimer.core.StopStep
 import cz.kubav.darkroomtimer.core.StripSetup
 import kotlinx.coroutines.flow.Flow
@@ -44,8 +45,11 @@ data class AppSettings(
     /** For − and + at the time; the strips have their own step. */
     val step: StopStep = StopStep.HALF,
     val devSeconds: Int = 60,
+    val devRepeat: Boolean = false,
     /** For the diagnostics while the plug is offline. */
     val seenPlug: SeenPlug? = null,
+    /** The last few STOP FAILED screens, oldest first. */
+    val stopFailures: List<StopFailure> = emptyList(),
 ) {
     val stripSetup: StripSetup get() = strip.copy(linear = linear)
 }
@@ -87,7 +91,9 @@ class SettingsRepository(context: Context) {
             step = pick(p[STEP], d.step),
             devSeconds = p[DEV_SECONDS]?.takeIf { it in ClockTime.MIN_SECONDS..ClockTime.MAX_SECONDS }
                 ?: d.devSeconds,
+            devRepeat = p[DEV_REPEAT] ?: d.devRepeat,
             seenPlug = p[PLUG_SEEN]?.let { SeenPlug(p[PLUG_MODEL], p[PLUG_FIRMWARE], it) },
+            stopFailures = p[STOP_FAILURES]?.let(StopFailure::decode) ?: d.stopFailures,
         )
     }
 
@@ -121,9 +127,11 @@ class SettingsRepository(context: Context) {
         remove(OLD_LINEAR_SECONDS)
         this[STEP] = s.step.name
         this[DEV_SECONDS] = s.devSeconds
+        this[DEV_REPEAT] = s.devRepeat
         put(PLUG_SEEN, s.seenPlug?.lastSeenMs)
         put(PLUG_MODEL, s.seenPlug?.model)
         put(PLUG_FIRMWARE, s.seenPlug?.firmware)
+        this[STOP_FAILURES] = StopFailure.encode(s.stopFailures)
     }
 
     private fun <T> MutablePreferences.put(key: Preferences.Key<T>, value: T?) {
@@ -161,8 +169,10 @@ class SettingsRepository(context: Context) {
         val OLD_LINEAR_SECONDS = doublePreferencesKey("linear_seconds")
         val STEP = stringPreferencesKey("step")
         val DEV_SECONDS = intPreferencesKey("dev_seconds")
+        val DEV_REPEAT = booleanPreferencesKey("dev_repeat")
         val PLUG_SEEN = longPreferencesKey("plug_seen_ms")
         val PLUG_MODEL = stringPreferencesKey("plug_model")
         val PLUG_FIRMWARE = stringPreferencesKey("plug_firmware")
+        val STOP_FAILURES = stringPreferencesKey("stop_failures")
     }
 }

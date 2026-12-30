@@ -58,16 +58,19 @@ Package `cz.kubav.darkroomtimer`. Target phone: dedicated Xiaomi Mi 9.
 - Leaving a running test asks END TEST STRIP / STAY; ending switches the lamp off and goes to the chosen tab.
 - FOCUS switches off on leaving the tab, opening SETTINGS and in `onPause` (`onStop` can come seconds late).
 - CHECK PAPER blocks START until acknowledged.
+- STOP FAILED: OFF counts as confirmed when `GetStatus` says so, even if the answer to OFF was lost. 3 quick attempts (0.8 s timeouts, 2.9 s in all), then patient ones (normal timeouts, 1 s pause), at once on resume and when Wi-Fi returns. LIGHT IS OFF leaves the screen with `offPending`: no polling, no START or FOCUS until confirmed. START is locked for 2 s after the screen closes, because OFF sits in its place. The last 5 events are in DIAGNOSTICS.
+- No "exposure + 2 s" safety timer: the plug already ends every exposure (user agreed 2026-12-30). Whether a plain OFF cancels a pending `toggle_after` is NOT documented by Shelly; the user has a test script, result pending.
 - PLUG LED (RED) is on by default: dim red (brightness 10) for relay on and off, `PLUGS_UI` mode `switch`; off = mode `off`. Written only when it differs, then read back.
 - STAY OFF AFTER POWER LOSS is on for new installs only; an existing install keeps its value.
 - One LINEAR / F-STOP switch and one time shared by PRINT and TEST STRIP; it drives − and + and the spacing of the strips. Switching keeps the time and folds the offset into it.
 - Two separate steps: for − and + (0.1, 1 s or 1 to ⅛ stop) and between strips (0.5, 1, 2, 5 s or 1 to ⅛ stop).
 - BASE of TEST STRIP opens a panel like PRINT; the main TEST STRIP screen keeps its table.
+- TEST STRIP takes 2 to 10 strips (`StepSlider`, default 5). An even count has no middle: BASE goes to strip count / 2 + 1 (`StripSetup.baseStrip`). A table that does not fit scrolls, follows the current strip and shows half a row at the edge; the time keeps at least 80 dp. The triangles on BASE and the setup box mean "opens an editor"; only on this screen.
 - AUTO test strip (`StripSequencer`): dark gap of 3, 5, 7, 10, 15 or 30 s, three beeps, only STOP, no pause. The next strip fires only after a confirmed end, never in the background; NOT_STARTED waits for START.
-- DEV (`DevTimer`, independent of the plug): one turn of the dial is the whole time, marks at full minutes, no pause (removed at the user's request). Tap or key starts, holding 0.7 s stops (`pressDev`/`releaseDev`, shared by finger and keys). Signals every 30 s and 60 s, end signal three times, DONE stays until the next start or time change, runs on across tabs. Replaces part of TRAY TIMER.
+- DEV (`DevTimer`, independent of the plug): one turn of the dial is the whole time, marks at full minutes, no pause (removed at the user's request). One tap or key press starts, the next one stops (user decision 2026-12-30: hands are busy; no hold, no double tap, no vibration). `DevTimer.press` ignores everything 0.6 s after a start, stop or end. STOPPED AT keeps the elapsed time. REPEAT (`devRepeat`, saved) restarts the interval, counted from the first start; switched off, the current round is the last. Signals every 30 s and 60 s, end signal three times after every round; DONE and STOPPED AT stay until the next start or time change, runs on across tabs. Replaces part of TRAY TIMER.
 - Brightness: window override only, reapplied on resume and focus. Measured on an Android 17 emulator: it reaches the display service unchanged with adaptive brightness on and off. If a phone still ignores it, the cause is in Android; no workaround.
-- ABOUT: version, GitHub link as CONTACT (never the e-mail: the repository is public), diagnostics without IP and Wi-Fi name. Copying goes through a red panel, because Android 13+ then shows a bright one. Details of the last real plug are cached (`SeenPlug`), cleared when the IP changes, never taken from the simulated plug.
-- Version is in `app/build.gradle.kts`: raise `versionName` and `versionCode` with every release. License GPL-3.0-or-later, copyright KU13AR.
+- ABOUT: version, "Made for the darkroom community by KU13AR.", "License: GPL-3.0. No warranty.", GitHub link as CONTACT (never the e-mail: the repository is public), diagnostics without IP and Wi-Fi name. Copying goes through a red panel, because Android 13+ then shows a bright one. Details of the last real plug are cached (`SeenPlug`), cleared when the IP changes, never taken from the simulated plug.
+- Version is in `app/build.gradle.kts`: raise `versionName` and `versionCode` with every release. License GPL-3.0-or-later, copyright KU13AR. Third-party licenses are listed in README: update the table when a dependency changes.
 
 ## Status (2026-12-30): update after every phase
 - Phases 1 and 2 are done, tested by unit tests and in an emulator.
@@ -79,5 +82,6 @@ Package `cz.kubav.darkroomtimer`. Target phone: dedicated Xiaomi Mi 9.
 - The first round of the user's test feedback is done (LED, holding − and +, FOCUS off, SETTINGS, LINEAR / F-STOP, BASE panel, leave dialog); checked in the emulator, not yet by the user.
 - Version 0.2.0 (brightness, lighter reds, outlined buttons, equal tabs, DEV without pause, ABOUT, diagnostics, license) is done and checked in the emulator, also at 360 x 740 dp. The adaptive brightness problem on the Pixel is still open: `dumpsys display` from the phone is needed.
 - AUTO test strip and DEV are done too; checked in the emulator (sounds not audible there), not yet by the user. Next: fix what the user finds on the Pixel.
+- Version 0.3.0 (STOP FAILED fix, DEV with one tap and REPEAT, 2 to 10 strips, ABOUT texts) is done, checked with unit tests and in the emulator at 360 x 740 dp against a simulated plug; not yet by the user. Still open: the user's test whether OFF cancels `toggle_after` on the real plug.
 - Phase 3 (DODGE & BURN, SPLIT-GRADE) waits until the user asks.
 - The user writes Czech; answer in Czech. The app and the docs stay in English.

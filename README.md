@@ -54,14 +54,16 @@ the app shows PLUG TIMER SET TO ... and CHECK PAPER.
 
 ## Safelight fog test
 
-A red screen is not automatically safe for your paper. Repeat this test after updating to 0.2.0: its dim reds are lighter. Put a coin on a piece of your paper at the real working
+A red screen is not automatically safe for your paper. Repeat this test after updating from a version older than 0.2.0: the dim reds are lighter since then. Put a coin on a piece of your paper at the real working
 distance from the phone, at your working brightness, for as long as a print takes, then develop it. If the coin
 leaves an outline, lower the brightness or move the phone away. Repeat for every paper type. Panchromatic
 materials must not see the screen at all.
 
 ## Test strip
 
-1. In TEST tap BASE to enter the middle time, and the box next to it to choose 3, 5 or 7 strips, the step between strips and the mode.
+1. In TEST tap BASE to enter the middle time, and the box next to it to choose 2 to 10 strips with the slider,
+   the step between strips and the mode. LONGEST is the total time of the longest strip. An even number has no middle strip:
+   BASE then goes to the one the setup names, for example STRIP 6 of 10. A long table scrolls and follows the current strip.
    With LINEAR the strips are 0.5, 1, 2 or 5 seconds apart, with F-STOP 1, ½, ⅓, ¼ or ⅛ stop.
 2. START exposes one strip and then waits. Between strips the app says what to cover.
    - CUMULATIVE: strip 1 is exposed with the whole paper open; then cover one more strip each time.
@@ -80,9 +82,14 @@ continuous print can come out slightly darker. SEPARATE avoids this and is the b
 ## DEV: developing paper
 
 Choose 1:00, 1:30, 2:00 or SET your own time from 0:30 to 10:00, then press play. One turn of the clock is the
-whole time, with a mark at every full minute. The large number is the time left. To stop, hold the square for 0.7 s; a
-short tap does nothing. There is no pause. There is one beep every 30 s, a different one every full
-minute, and the end signal sounds three times. DONE stays until the next start. The timer keeps running on the other tabs and
+whole time, with a mark at every full minute. The large number is the time left. One tap
+starts and one tap stops; taps within 0.6 s of a start, a stop or the end are ignored, so a double tap does no harm. After a
+stop, STOPPED AT shows how long the paper has been in the developer. There is no pause. There is one beep every 30 s, a
+different one every full minute, and the end signal sounds three times. DONE and STOPPED AT stay until the next start.
+
+The button with the round arrow is REPEAT (filled = on, remembered). The time then starts again by itself, with the same
+signals in every round, and the clock shows the round and the total time. Switched off while running, the current round is
+the last one. The timer keeps running on the other tabs and
 the DEV tab shows the time left. Keep the app open: Android may delay the beeps when the phone sleeps.
 
 ## Controls
@@ -94,7 +101,7 @@ the DEV tab shows the time left. Keep the app open: Android may delay the beeps 
 | LINEAR / F-STOP | Seconds or stops, for the time and for the strips |
 | Tap − or +, or hold it | One step, or continuous change |
 | Hold the big time, tap BASE or ENTER TIME | Keypad |
-| ENTER, NUMPAD ENTER, SPACE, and volume keys if enabled | START / STOP; in DEV press to start, hold to stop |
+| ENTER, NUMPAD ENTER, SPACE, and volume keys if enabled | START / STOP; also in DEV |
 | Leave FOCUS, open SETTINGS or leave the app | The focus light goes off |
 
 ## Reporting a problem
@@ -106,7 +113,9 @@ panel that the app cannot hide: do it away from open paper.
 ## When something goes wrong
 
 CHECK PAPER means that the exposure cannot be trusted. The app never repeats an exposure by itself.
-STOP FAILED means that the plug does not answer and the lamp may be on: pull the plug if it stays lit.
+STOP FAILED means that the plug has not confirmed OFF and the lamp may be on: pull the plug if it stays lit. The app keeps
+sending OFF and reading the plug, and closes the screen once the plug reports OFF. If you can see that the lamp is dark, tap
+LIGHT IS OFF: the app keeps trying behind the scenes and START stays blocked until the plug confirms.
 
 ## License
 
@@ -115,3 +124,19 @@ Made for the darkroom community. Copyright (C) 2026 KU13AR.
 This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public
 License, version 3 or later, as published by the Free Software Foundation. It comes WITHOUT ANY WARRANTY. See
 [LICENSE](LICENSE).
+
+### Third-party software
+
+Everything inside the app may be combined with GPL-3.0. Licenses as stated by the libraries themselves, checked for 0.3.0:
+
+| Library | License |
+|---|---|
+| AndroidX: Compose (UI, Foundation, Animation, Runtime), Activity, Core, Lifecycle, DataStore and the parts they bring along | Apache-2.0 |
+| Protocol Buffers, inside DataStore | BSD-3-Clause |
+| Kotlin standard library, kotlinx.coroutines, kotlinx.serialization, JetBrains annotations | Apache-2.0 |
+| OkHttp, Okio | Apache-2.0 |
+| Public Suffix List, a data file inside OkHttp | MPL-2.0 |
+| Guava ListenableFuture, JSpecify | Apache-2.0 |
+
+Used only for the tests and not part of the app: JUnit 4 (EPL-1.0), Hamcrest (BSD-3-Clause), OkHttp MockWebServer and
+kotlinx-coroutines-test (Apache-2.0).

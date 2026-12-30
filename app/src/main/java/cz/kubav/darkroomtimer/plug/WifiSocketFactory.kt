@@ -11,7 +11,11 @@ import java.net.Socket
 import javax.net.SocketFactory
 
 /** Opens sockets on Wi-Fi only, even when that Wi-Fi (the plug's own AP) has no internet. */
-class WifiSocketFactory(private val connectivity: ConnectivityManager) : SocketFactory() {
+class WifiSocketFactory(
+    private val connectivity: ConnectivityManager,
+    /** Called on a system thread whenever Wi-Fi connects. */
+    private val onConnected: () -> Unit = {},
+) : SocketFactory() {
     @Volatile
     private var wifi: Network? = null
 
@@ -25,6 +29,7 @@ class WifiSocketFactory(private val connectivity: ConnectivityManager) : SocketF
             object : ConnectivityManager.NetworkCallback() {
                 override fun onAvailable(network: Network) {
                     wifi = network
+                    onConnected()
                 }
 
                 override fun onLost(network: Network) {

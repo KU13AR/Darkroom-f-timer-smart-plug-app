@@ -12,6 +12,7 @@ class FakeEnlargerPlugClient(
     /** Failure switches, used by tests. */
     var offline = false
     var loseNextOnResponse = false
+    var loseOffResponses = false
     var ignoreToggleAfter = false
     var gen = 3
     var authEnabled = false
@@ -74,10 +75,11 @@ class FakeEnlargerPlugClient(
         return wasOn
     }
 
-    override suspend fun switchOff() {
+    override suspend fun switchOff(urgent: Boolean) {
         commands += "OFF"
         travel()
         turnOff()
+        if (loseOffResponses) throw PlugException(PlugError.NO_RESPONSE, "simulated lost response")
     }
 
     override suspend fun status(urgent: Boolean): SwitchStatus {

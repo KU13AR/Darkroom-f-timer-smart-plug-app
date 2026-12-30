@@ -39,8 +39,8 @@ interface EnlargerPlugClient {
     /** Returns was_on. Implementations must never retry this. */
     suspend fun switchOn(toggleAfterSeconds: Double): Boolean
 
-    /** Uses the short STOP timeout. */
-    suspend fun switchOff()
+    /** [urgent] uses the short STOP timeout. */
+    suspend fun switchOff(urgent: Boolean = true)
 
     /** [urgent] uses the short STOP timeout. */
     suspend fun status(urgent: Boolean = false): SwitchStatus

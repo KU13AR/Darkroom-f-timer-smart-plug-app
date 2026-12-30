@@ -115,6 +115,10 @@ fun SettingsScreen(model: MainViewModel, settings: AppSettings, plug: EnlargerSt
 
                 Section("ABOUT")
                 SettingRow("VERSION") { Label(model.appVersion ?: "UNKNOWN", 18.dp) }
+                Label("Made for the darkroom community by KU13AR.", 15.dp, maxLines = 2)
+                Spacer(Modifier.height(8.dp))
+                Label("License: GPL-3.0. No warranty.", 15.dp)
+                Spacer(Modifier.height(8.dp))
                 SettingRow("CONTACT", CONTACT) {
                     DarkroomButton(
                         "COPY", 18.dp, { copying = "CONTACT" to CONTACT },
@@ -220,7 +224,7 @@ private fun CopyPanel(title: String, text: String, onDismiss: () -> Unit) {
     var copied by remember { mutableStateOf(false) }
     DarkroomDialog(title, onDismiss, dismissText = "CLOSE") {
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Label(text, 16.dp, Modifier.fillMaxWidth(), maxLines = 16)
+            Label(text, 16.dp, Modifier.fillMaxWidth(), maxLines = 24)
             ActionButton(
                 if (copied) "COPIED" else "COPY", 32.dp,
                 {

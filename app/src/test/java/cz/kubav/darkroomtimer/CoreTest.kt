@@ -147,15 +147,6 @@ class CoreTest {
     }
 
     @Test
-    fun releaseIsReportedOnlyForKeysThatTrigger() {
-        val gate = KeyGate()
-        assertTrue(gate.onKey(KeyKind.TRIGGER, false, 0, 1000, true, false).release)
-        assertTrue(gate.onKey(KeyKind.VOLUME, false, 0, 1000, true, true).release)
-        assertFalse(gate.onKey(KeyKind.VOLUME, false, 0, 1000, true, false).release)
-        assertFalse(gate.onKey(KeyKind.TRIGGER, true, 0, 1000, true, false).release)
-    }
-
-    @Test
     fun steppedTimesIncludeTheOffsetAndRespectTheLimits() {
         fun shown(base: Double, offset: Int, step: Int, movesBase: Boolean = false) =
             ExposureTiming.stepped(base, offset, step, movesBase)?.let(ExposureTiming::formatSeconds)

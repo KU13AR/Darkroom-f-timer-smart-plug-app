@@ -4,8 +4,7 @@ enum class KeyKind { TRIGGER, VOLUME, OTHER }
 
 /** Decides what a hardware key does: held keys fire once, volume keys never reach the system. */
 class KeyGate(private val debounceMs: Long = 300) {
-    /** [release]: a key that can trigger went up. */
-    data class Decision(val consume: Boolean, val trigger: Boolean, val release: Boolean = false)
+    data class Decision(val consume: Boolean, val trigger: Boolean)
 
     private var lastTriggerMs: Long? = null
 
@@ -23,6 +22,6 @@ class KeyGate(private val debounceMs: Long = 300) {
         val settled = last == null || nowMs - last >= debounceMs
         val fire = mapped && isDown && repeatCount == 0 && triggersEnabled && settled
         if (fire) lastTriggerMs = nowMs
-        return Decision(consume = true, trigger = fire, release = mapped && !isDown)
+        return Decision(consume = true, trigger = fire)
     }
 }

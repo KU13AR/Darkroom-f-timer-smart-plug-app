@@ -1,6 +1,7 @@
 package cz.kubav.darkroomtimer.engine
 
 import cz.kubav.darkroomtimer.core.ExposureTiming
+import cz.kubav.darkroomtimer.core.StopOutcome
 import cz.kubav.darkroomtimer.plug.EnlargerPlugClient
 import cz.kubav.darkroomtimer.plug.PlugError
 import cz.kubav.darkroomtimer.plug.PlugException
@@ -29,6 +30,8 @@ class EnlargerController(
     private val clock: () -> Long,
     private val cue: (Cue) -> Unit,
     private var client: EnlargerPlugClient,
+    /** Told when STOP FAILED begins and again whenever its outcome changes. */
+    private val onStopFailure: (retries: Int, StopOutcome) -> Unit = { _, _ -> },
 ) {
     private val _state = MutableStateFlow(EnlargerState(simulated = client.simulated))
     val state: StateFlow<EnlargerState> = _state.asStateFlow()
@@ -39,22 +42,37 @@ class EnlargerController(
     private var idleCall: Job? = null
     private var action: Job? = null
     private var stopJob: Job? = null
+
+    /** How often OFF was sent since the last STOP. */
+    private var offAttempts = 0
+    private var offSentAt = 0L
+
+    /** A cancelled ON may still reach the plug after our OFF. */
+    private var lateStart = false
     private var needsConnect = true
     private var preferences = PlugPreferences()
     private var noticeId = 0L
     private var resultListener: ((ExposureResult) -> Unit)? = null
 
     private val phase get() = _state.value.phase
-    private val mayPoll get() = phase == Phase.Idle || phase == Phase.Focus
+    private val offPending get() = _state.value.offPending
+    private val mayPoll get() = (phase == Phase.Idle && !offPending) || phase == Phase.Focus
 
     // region Connection
 
     /** Ignored unless the enlarger is idle. */
     fun setClient(newClient: EnlargerPlugClient) {
         if (phase != Phase.Idle) return
+        if (offPending) {
+            // The old address cannot be reached any more; the new plug has to confirm its own OFF.
+            action?.cancel()
+            stopJob?.cancel()
+            onStopFailure(offAttempts - 1, StopOutcome.PLUG_CHANGED)
+        }
         client = newClient
         _state.update {
             it.copy(
+                offPending = false,
                 simulated = newClient.simulated, ledUnsupported = false,
                 link = PlugLink.CONNECTING, device = null,
             )
@@ -65,13 +83,13 @@ class EnlargerController(
     fun setPreferences(new: PlugPreferences) {
         if (new == preferences) return
         preferences = new
-        if (phase == Phase.Idle) reconnect()
+        if (phase == Phase.Idle && !offPending) reconnect()
     }
 
     fun setForeground(active: Boolean) {
         if (active == (pollLoop != null)) return
         if (active) {
-            if (phase == Phase.Idle) markConnecting()
+            if (phase == Phase.Idle && !offPending) markConnecting()
             startPolling()
         } else {
             pollLoop?.cancel()
@@ -226,6 +244,7 @@ class EnlargerController(
         val s = _state.value
         return when {
             s.phase == Phase.Focus -> "FOCUS IS ON"
+            s.offPending -> s.leftStatus
             s.checkPaper -> "CHECK PAPER"
             s.link != PlugLink.OK -> s.leftStatus
             s.output == true -> "ENLARGER ON"
@@ -400,6 +419,7 @@ class EnlargerController(
             s.phase == Phase.Focus || s.phase is Phase.FocusStarting -> stop()
             s.phase != Phase.Idle -> Unit
             s.output == true -> stop()
+            s.offPending -> notice(s.leftStatus)
             s.link != PlugLink.OK -> notice(s.leftStatus)
             else -> {
                 idleCall?.cancel()
@@ -440,6 +460,11 @@ class EnlargerController(
     fun stop() {
         val before = phase
         if (before == Phase.Stopping) return
+        if (before == Phase.StopFailed) {
+            // Hammering the button must not cut off every attempt before its answer.
+            if (clock() - offSentAt >= OFF_PAUSE_MS) retryOff()
+            return
+        }
         if (before == Phase.Idle && _state.value.output != true) return
         action?.cancel()
         idleCall?.cancel()
@@ -456,51 +481,101 @@ class EnlargerController(
         if (before is Phase.Starting && before.sent) {
             _state.update { it.copy(checkPaper = true) }
         }
-        if (before != Phase.StopFailed) setPhase(Phase.Stopping)
+        setPhase(Phase.Stopping)
         stopJob = scope.launch { forceOff(startInFlight) }
+    }
+
+    /**
+     * Sends OFF at once instead of waiting for the next attempt. For the return of the app or of
+     * Wi-Fi; does nothing unless a STOP is still unconfirmed.
+     */
+    fun retryOff() {
+        if (phase != Phase.StopFailed && !offPending) return
+        action?.cancel()
+        stopJob?.cancel()
+        stopJob = scope.launch { keepSendingOff() }
+    }
+
+    /**
+     * The user sees that the lamp is dark: leaves STOP FAILED, but keeps sending OFF. Nothing can
+     * be exposed until the plug confirms it.
+     */
+    fun lightIsOff() {
+        if (phase != Phase.StopFailed) return
+        _state.update { it.copy(phase = Phase.Idle, offPending = true) }
+        onStopFailure(offAttempts - 1, StopOutcome.LEFT)
+        retryOff()
     }
 
     /** Sends OFF until it is confirmed, then returns to idle. */
     private suspend fun forceOff(startInFlight: Boolean) {
+        lateStart = startInFlight
+        offAttempts = 0
         val confirmed = withTimeoutOrNull(STOP_BUDGET_MS) {
             for (attempt in 0 until STOP_ATTEMPTS) {
                 if (attempt > 0) delay(STOP_RETRY_MS)
-                if (offOnce()) return@withTimeoutOrNull true
+                if (offOnce(urgent = true)) return@withTimeoutOrNull true
             }
             false
         } ?: false
-        if (!confirmed) {
+        if (confirmed) {
+            settleLateStart()
+            finishOff()
+        } else {
             _state.update {
                 it.copy(phase = Phase.StopFailed, output = null, link = PlugLink.OFFLINE)
             }
             needsConnect = true
-            while (!offOnce()) delay(1000)
+            onStopFailure(offAttempts - 1, StopOutcome.OPEN)
+            keepSendingOff()
         }
-        if (startInFlight) {
-            // A cancelled ON may still have reached the plug after our OFF.
-            delay(LATE_START_MS)
-            while (!offConfirmedOrResent()) delay(STOP_RETRY_MS)
-        }
-        finishOff()
     }
 
-    private suspend fun offOnce(): Boolean = try {
-        client.switchOff()
-        !client.status(urgent = true).output
-    } catch (_: PlugException) {
-        false
+    /** After STOP FAILED, on its screen or behind it. Patient: weak Wi-Fi needs longer timeouts. */
+    private suspend fun keepSendingOff() {
+        while (!offOnce(urgent = false)) delay(OFF_PAUSE_MS)
+        settleLateStart()
+        onStopFailure(
+            offAttempts - 1, if (offPending) StopOutcome.LEFT_CONFIRMED else StopOutcome.CONFIRMED,
+        )
+        finishOff()
+        notice("ENLARGER OFF CONFIRMED")
+    }
+
+    private suspend fun settleLateStart() {
+        if (!lateStart) return
+        delay(LATE_START_MS)
+        while (!offConfirmedOrResent()) delay(STOP_RETRY_MS)
+        lateStart = false
+    }
+
+    /** True once the plug reports the lamp off, even when the answer to OFF itself got lost. */
+    private suspend fun offOnce(urgent: Boolean): Boolean {
+        offAttempts++
+        offSentAt = clock()
+        try {
+            client.switchOff(urgent)
+        } catch (_: PlugException) {
+            // The command may have arrived anyway: the status decides.
+        }
+        return try {
+            !client.status(urgent).output
+        } catch (_: PlugException) {
+            false
+        }
     }
 
     private suspend fun offConfirmedOrResent(): Boolean = try {
-        !client.status(urgent = true).output || offOnce()
+        !client.status(urgent = true).output || offOnce(urgent = true)
     } catch (_: PlugException) {
         _state.update { it.copy(verifyPlug = true) }
-        offOnce()
+        offOnce(urgent = true)
     }
 
     private fun finishOff() {
         _state.update {
             it.copy(
+                offPending = false,
                 phase = Phase.Idle,
                 output = false,
                 verifyPlug = false,
@@ -549,5 +624,6 @@ class EnlargerController(
         const val STOP_RETRY_MS = 150L
         const val STOP_BUDGET_MS = 2900L
         const val LATE_START_MS = 400L
+        const val OFF_PAUSE_MS = 1000L
     }
 }

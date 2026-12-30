@@ -28,6 +28,9 @@ data class StripSetup(
     val auto: Boolean = false,
     val gapSeconds: Int = 5,
 ) {
+    /** The strip that gets BASE, from 1. An even count has no middle: the one just after it. */
+    val baseStrip: Int get() = if (anchor == StripAnchor.CENTERED) count / 2 + 1 else 1
+
     /** "½ STOP" or "2 s". */
     val stepLabel: String
         get() = if (linear) "${formatStep(linearStep)} s" else "${step.label} STOP"
@@ -36,7 +39,7 @@ data class StripSetup(
     val summary: String get() = "$count STRIPS, +$stepLabel"
 
     companion object {
-        val COUNTS = listOf(3, 5, 7)
+        val COUNTS = 2..10
         val LINEAR_STEPS = listOf(0.5, 1.0, 2.0, 5.0)
         val GAPS = listOf(3, 5, 7, 10, 15, 30)
 
@@ -74,7 +77,7 @@ data class StripTest(
 
     companion object {
         fun rows(baseSeconds: Double, setup: StripSetup): List<StripRow> {
-            val first = if (setup.anchor == StripAnchor.CENTERED) -(setup.count / 2) else 0
+            val first = 1 - setup.baseStrip
             val places = List(setup.count) { first + it }
             val targets = places.map {
                 if (setup.linear) {
@@ -88,6 +91,10 @@ data class StripTest(
                 StripRow(label(places[i], setup), targets[i], targets[i] - covered)
             }
         }
+
+        /** The largest total one strip receives. */
+        fun longest(baseSeconds: Double, setup: StripSetup): Double =
+            rows(baseSeconds, setup).maxOf { it.targetSeconds }
 
         private fun label(place: Int, setup: StripSetup): String {
             if (!setup.linear) return FStop.formatOffset(place * setup.step.units)

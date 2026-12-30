@@ -123,7 +123,6 @@ class MainActivity : ComponentActivity() {
             volumeKeysTrigger = model.settings.value?.volumeKeys == true,
         )
         if (decision.trigger) model.trigger()
-        if (decision.release) model.releaseDev()
         return decision.consume || super.dispatchKeyEvent(event)
     }
 }

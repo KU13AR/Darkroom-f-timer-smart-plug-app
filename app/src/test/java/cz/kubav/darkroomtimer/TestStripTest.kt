@@ -48,6 +48,43 @@ class TestStripTest {
     }
 
     @Test
+    fun twoAndTenStripsInAllModes() {
+        for (count in listOf(2, 10)) for (linear in listOf(false, true)) {
+            for (anchor in StripAnchor.entries) {
+                val setup = default.copy(count = count, linear = linear, linearStep = 1.0, anchor = anchor)
+                val rows = StripTest.rows(10.0, setup)
+                assertEquals(count, rows.size)
+                assertEquals(10.0, rows[setup.baseStrip - 1].targetSeconds, 1e-9)
+                assertEquals("0", rows[setup.baseStrip - 1].label)
+                assertEquals(rows.last().targetSeconds, StripTest.longest(10.0, setup), 1e-9)
+                // CUMULATIVE adds up to the longest strip, SEPARATE gives every strip its own time.
+                assertEquals(rows.last().targetSeconds, rows.sumOf { it.firingSeconds }, 1e-9)
+                val separate = StripTest.rows(10.0, setup.copy(mode = StripMode.SEPARATE))
+                assertEquals(rows.map { it.targetSeconds }, separate.map { it.firingSeconds })
+                assertNull(StripTest.problem(10.0, setup, 0))
+            }
+        }
+        assertEquals(1, default.copy(count = 2).baseStrip - 1)
+        val ten = StripTest.rows(10.0, default.copy(count = 10))
+        assertEquals(listOf("−2½", "−2", "−1½", "−1", "−½", "0", "+½", "+1", "+1½", "+2"), ten.map { it.label })
+        assertEquals("1.8", ExposureTiming.formatSeconds(ten.first().targetSeconds))
+        assertEquals("40.0", ExposureTiming.formatSeconds(ten.last().targetSeconds))
+        val seconds = StripTest.rows(10.0, default.copy(count = 10, linear = true, linearStep = 1.0))
+        assertEquals(listOf(5.0, 14.0), listOf(seconds.first(), seconds.last()).map { it.targetSeconds })
+    }
+
+    @Test
+    fun tenStripsBeyondTheLimitsAreRefused() {
+        val ten = default.copy(count = 10)
+        assertEquals(
+            "STRIP 1: TOO SHORT · MIN 0.30 s", StripTest.problem(10.0, ten.copy(linear = true, linearStep = 2.0), 0),
+        )
+        val stops = ten.copy(step = StopStep.FULL, anchor = StripAnchor.UPWARD)
+        assertEquals("STRIP 8: TOO LONG · MAX 900.0 s", StripTest.problem(10.0, stops, 0))
+        assertEquals(5120.0, StripTest.longest(10.0, stops), 1e-6)
+    }
+
+    @Test
     fun separateFiresFullTargets() {
         val rows = StripTest.rows(10.0, default.copy(mode = StripMode.SEPARATE))
         rows.forEach { assertEquals(it.targetSeconds, it.firingSeconds, 0.0) }

@@ -14,6 +14,8 @@ object Diagnostics {
         /** Already formatted; null when no plug has ever answered. */
         lastSeen: String?,
         relayOffsetMs: Int,
+        stopFailures: List<StopFailure> = emptyList(),
+        formatTime: (Long) -> String = Long::toString,
     ): String = listOf(
         "Darkroom Timer ${known(appVersion)}",
         "Phone: ${known(phone)}",
@@ -23,6 +25,11 @@ object Diagnostics {
         "Plug status: ${known(plugStatus)}",
         "Plug last seen: ${known(lastSeen)}",
         "Relay offset: $relayOffsetMs ms",
+        "STOP FAILED: ${if (stopFailures.isEmpty()) "NONE" else "LAST ${stopFailures.size}"}",
+    ).plus(
+        stopFailures.map {
+            "${formatTime(it.atMs)} ${it.screen}, ${it.retries} RETRIES, ${it.outcome.text}"
+        },
     ).joinToString("\n")
 
     private fun known(value: String?) = value?.trim()?.ifEmpty { null } ?: "UNKNOWN"

@@ -4,6 +4,8 @@ import android.app.Application
 import android.net.ConnectivityManager
 import android.os.SystemClock
 import cz.kubav.darkroomtimer.core.SeenPlug
+import cz.kubav.darkroomtimer.core.StopFailure
+import cz.kubav.darkroomtimer.core.StopOutcome
 import cz.kubav.darkroomtimer.core.StripTest
 import cz.kubav.darkroomtimer.engine.Cue
 import cz.kubav.darkroomtimer.engine.DevTimer
@@ -19,6 +21,7 @@ import cz.kubav.darkroomtimer.plug.ShellyRpcPlugClient
 import cz.kubav.darkroomtimer.plug.WifiSocketFactory
 import cz.kubav.darkroomtimer.settings.AppSettings
 import cz.kubav.darkroomtimer.settings.SettingsRepository
+import cz.kubav.darkroomtimer.settings.Tab
 import cz.kubav.darkroomtimer.sound.SoundPlayer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -41,7 +44,9 @@ class AppContainer(app: Application) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val repository = SettingsRepository(app)
     private val wifi by lazy {
-        WifiSocketFactory(app.getSystemService(ConnectivityManager::class.java))
+        WifiSocketFactory(app.getSystemService(ConnectivityManager::class.java)) {
+            scope.launch { enlarger.retryOff() }
+        }
     }
     private val saves = Channel<AppSettings>(Channel.CONFLATED)
     private val _settings = MutableStateFlow<AppSettings?>(null)
@@ -52,14 +57,18 @@ class AppContainer(app: Application) {
     val clock: () -> Long = { SystemClock.elapsedRealtime() }
     val sound = SoundPlayer(app)
     val appVersion: String? = app.packageManager.getPackageInfo(app.packageName, 0).versionName
-    val enlarger = EnlargerController(
+    /** False behind another app or a locked screen. */
+    var visible = false
+
+    val enlarger: EnlargerController = EnlargerController(
         scope = scope,
         clock = clock,
         cue = ::onCue,
         client = clientFor(AppSettings()),
+        onStopFailure = ::logStopFailure,
     )
     val strips = StripSequencer(enlarger, scope, clock, ::onCue)
-    val dev = DevTimer(scope, clock, ::onCue)
+    val dev = DevTimer(scope, clock, ::onCue) { _settings.value?.devRepeat == true }
     private val finder by lazy { PlugFinder(wifi) }
 
     init {
@@ -119,6 +128,13 @@ class AppContainer(app: Application) {
 
     private fun clientFor(s: AppSettings): EnlargerPlugClient =
         if (s.fakePlug) FakeEnlargerPlugClient(clock) else ShellyRpcPlugClient(s.plugIp, wifi)
+
+    private fun logStopFailure(retries: Int, outcome: StopOutcome) = update {
+        val tab = if (it.tab == Tab.TEST_STRIP) "TEST" else it.tab.name
+        val screen = tab + if (visible) "" else " (APP HIDDEN)"
+        val log = StopFailure.record(it.stopFailures, System.currentTimeMillis(), screen, retries, outcome)
+        it.copy(stopFailures = log)
+    }
 
     private fun onCue(cue: Cue) {
         val s = _settings.value ?: return

@@ -2,6 +2,8 @@ package cz.kubav.darkroomtimer
 
 import cz.kubav.darkroomtimer.core.Diagnostics
 import cz.kubav.darkroomtimer.core.SeenPlug
+import cz.kubav.darkroomtimer.core.StopFailure
+import cz.kubav.darkroomtimer.core.StopOutcome
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Test
@@ -23,6 +25,7 @@ class DiagnosticsTest {
             Plug status: PLUG OFFLINE
             Plug last seen: 2026-12-30 18:05
             Relay offset: -40 ms
+            STOP FAILED: NONE
             """.trimIndent(),
             text,
         )
@@ -33,5 +36,20 @@ class DiagnosticsTest {
         val text = Diagnostics.text(null, " ", null, null, "PLUG OFFLINE", null, 0)
         assertEquals(6, Regex("UNKNOWN").findAll(text).count())
         assertFalse(text.contains("null"))
+    }
+
+    @Test
+    fun theLastFiveFailedStopsAreKept() {
+        var log = emptyList<StopFailure>()
+        for (i in 1..7) {
+            log = StopFailure.record(log, i.toLong(), "FOCUS", 2, StopOutcome.OPEN)
+            log = StopFailure.record(log, 99, "PRINT", i, StopOutcome.CONFIRMED)
+        }
+        assertEquals(listOf(3L, 4L, 5L, 6L, 7L), log.map { it.atMs })
+        assertEquals(log, StopFailure.decode(StopFailure.encode(log)))
+        assertEquals(emptyList<StopFailure>(), StopFailure.decode("nonsense"))
+        val text = Diagnostics.text("1", "1", "1", null, "PLUG OK", null, 0, log) { "T$it" }
+        assertEquals("STOP FAILED: LAST 5", text.lines()[8])
+        assertEquals("T7 FOCUS, 7 RETRIES, OFF CONFIRMED", text.lines().last())
     }
 }

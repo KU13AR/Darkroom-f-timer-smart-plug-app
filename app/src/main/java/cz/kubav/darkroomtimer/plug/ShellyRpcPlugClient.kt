@@ -82,12 +82,12 @@ class ShellyRpcPlugClient(
         return post("Switch.Set", body).boolean("was_on") ?: throw missing("was_on")
     }
 
-    override suspend fun switchOff() {
+    override suspend fun switchOff(urgent: Boolean) {
         val body = buildJsonObject {
             put("id", 0)
             put("on", false)
         }
-        post("Switch.Set", body, urgentHttp)
+        post("Switch.Set", body, if (urgent) urgentHttp else http)
     }
 
     override suspend fun status(urgent: Boolean): SwitchStatus {

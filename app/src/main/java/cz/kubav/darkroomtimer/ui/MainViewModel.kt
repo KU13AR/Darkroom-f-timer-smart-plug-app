@@ -12,6 +12,7 @@ import cz.kubav.darkroomtimer.core.StopStep
 import cz.kubav.darkroomtimer.core.StripSetup
 import cz.kubav.darkroomtimer.core.StripTest
 import cz.kubav.darkroomtimer.engine.DevState
+import cz.kubav.darkroomtimer.engine.DevTimer
 import cz.kubav.darkroomtimer.engine.EnlargerState
 import cz.kubav.darkroomtimer.engine.Phase
 import cz.kubav.darkroomtimer.engine.PlugLink
@@ -23,7 +24,6 @@ import java.util.Date
 import java.util.Locale
 import kotlin.math.abs
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -58,6 +58,17 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     private val _screen = MutableStateFlow(ScreenState())
     private var startLockedUntil = 0L
 
+    init {
+        viewModelScope.launch {
+            var failed = false
+            enlarger.state.collect {
+                // OFF sits where START is: a tap meant for OFF must not light the lamp.
+                if (failed && it.phase != Phase.StopFailed) lockStart(OFF_LOCK_MS)
+                failed = it.phase == Phase.StopFailed
+            }
+        }
+    }
+
     val screen: StateFlow<ScreenState> = _screen.asStateFlow()
     val settings: StateFlow<AppSettings?> = container.settings
     val plug: StateFlow<EnlargerState> = enlarger.state
@@ -90,8 +101,8 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
      * USE, SET and DONE sit where START appears next, so the second tap of a double tap would
      * light the lamp. STOP is never locked.
      */
-    private fun lockStart() {
-        startLockedUntil = now() + START_LOCK_MS
+    private fun lockStart(ms: Long = START_LOCK_MS) {
+        startLockedUntil = maxOf(startLockedUntil, now() + ms)
     }
 
     /** Keys never switch the focus light on, only off. */
@@ -111,6 +122,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         enlarger.toggleFocus(settings.value?.focusTimeoutSeconds ?: return)
     }
 
+    fun lightIsOff() = enlarger.lightIsOff()
     fun acknowledgePaper() = enlarger.acknowledgePaper()
     fun disableAutoTimers() = enlarger.disableAutoTimers()
     fun dismissNotice(id: Long) = enlarger.dismissNotice(id)
@@ -118,9 +130,11 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
 
     /** Behind another app the focus light goes off and AUTO lights no further strip. */
     fun setVisible(visible: Boolean) {
-        if (!visible) {
+        container.visible = visible
+        if (visible) {
+            enlarger.retryOff()
+        } else {
             leaveFocus()
-            releaseDev()
         }
         strips.setForeground(visible)
     }
@@ -147,7 +161,6 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     private fun goTo(tab: Tab) {
-        releaseDev()
         lockStart()
         edit { it.copy(tab = tab) }
     }
@@ -283,34 +296,24 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
 
     // region DEV
 
-    private val _devHold = MutableStateFlow<Long?>(null)
-    private var devHoldJob: Job? = null
+    private var repeatToggledAt = 0L
 
-    /** Since when STOP of the running timer is held, by finger or key; null when it is not. */
-    val devHold: StateFlow<Long?> = _devHold.asStateFlow()
-
-    /** Starts at once; a running timer stops only after [DEV_HOLD_MS] without [releaseDev]. */
+    /** One tap or key press starts, the next one stops. */
     fun pressDev() {
-        if (!dev.value.running) return devTimer.play(settings.value?.devSeconds ?: return)
-        releaseDev()
-        _devHold.value = now()
-        devHoldJob = viewModelScope.launch {
-            delay(DEV_HOLD_MS)
-            _devHold.value = null
-            // It may have reached its end while held: keep DONE.
-            if (dev.value.running) devTimer.stop()
-        }
+        devTimer.press(settings.value?.devSeconds ?: return)
     }
 
-    fun releaseDev() {
-        devHoldJob?.cancel()
-        _devHold.value = null
+    /** Works while the time runs too: switched off, the current round is the last one. */
+    fun toggleDevRepeat() {
+        if (now() - repeatToggledAt < DevTimer.GUARD_MS) return
+        repeatToggledAt = now()
+        edit { it.copy(devRepeat = !it.devRepeat) }
     }
 
-    /** Touching any time also clears DONE. */
+    /** Touching any time also clears DONE and STOPPED AT. */
     fun setDevSeconds(seconds: Int) {
         if (dev.value.running) return
-        devTimer.stop()
+        devTimer.clear()
         edit { it.copy(devSeconds = seconds) }
     }
 
@@ -401,10 +404,14 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
             android = "${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",
             plug = seen,
             plugStatus = state.leftStatus,
-            lastSeen = lastSeen?.let { SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ROOT).format(Date(it)) },
+            lastSeen = lastSeen?.let(::formatTime),
             relayOffsetMs = settings.value?.relayOffsetMs ?: 0,
+            stopFailures = settings.value?.stopFailures.orEmpty(),
+            formatTime = ::formatTime,
         )
     }
+
+    private fun formatTime(ms: Long) = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ROOT).format(Date(ms))
 
     fun edit(change: (AppSettings) -> AppSettings) = container.update(change)
 
@@ -414,8 +421,8 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         _screen.value = change(_screen.value)
     }
 
-    companion object {
-        private const val START_LOCK_MS = 600L
-        const val DEV_HOLD_MS = 700L
+    private companion object {
+        const val START_LOCK_MS = 600L
+        private const val OFF_LOCK_MS = 2000L
     }
 }

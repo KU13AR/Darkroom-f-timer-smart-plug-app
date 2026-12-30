@@ -1,5 +1,6 @@
 package cz.kubav.darkroomtimer
 
+import cz.kubav.darkroomtimer.core.StopOutcome
 import cz.kubav.darkroomtimer.engine.Cue
 import cz.kubav.darkroomtimer.engine.EnlargerController
 import cz.kubav.darkroomtimer.engine.Phase
@@ -23,11 +24,13 @@ class EnlargerControllerTest {
     private class Rig(private val test: TestScope) {
         val plug = FakeEnlargerPlugClient(clock = { test.currentTime })
         val cues = mutableListOf<Cue>()
+        val failures = mutableListOf<Pair<Int, StopOutcome>>()
         val controller = EnlargerController(
             scope = test.backgroundScope,
             clock = { test.currentTime },
             cue = { cues += it },
             client = plug,
+            onStopFailure = { retries, outcome -> failures += retries to outcome },
         )
         val state get() = controller.state.value
         val onCommands get() = plug.commands.count { it.startsWith("ON") }
@@ -404,5 +407,155 @@ class EnlargerControllerTest {
         pass(1000)
         assertEquals(true, plug.ledOn)
         assertEquals(PlugLink.OK, state.link)
+    }
+
+    /** FOCUS on, then the plug gets out of reach before the lamp is switched off. */
+    private fun Rig.stopFailedInFocus() {
+        controller.toggleFocus(300)
+        pass(500)
+        plug.offline = true
+        controller.stop()
+        pass(3000)
+        assertEquals(Phase.StopFailed, state.phase)
+        assertEquals("STOP FAILED", state.rightStatus)
+        assertEquals(StopOutcome.OPEN, failures.single().second)
+    }
+
+    @Test
+    fun lossOfTheConnectionAloneIsNotAFailedStop() = rig {
+        controller.toggleFocus(300)
+        pass(500)
+        plug.offline = true
+        pass(20_000)
+        assertEquals(Phase.Focus, state.phase)
+        assertEquals("PLUG OFFLINE", state.leftStatus)
+        assertEquals("VERIFY PLUG", state.rightStatus)
+        assertTrue(failures.isEmpty())
+    }
+
+    @Test
+    fun lostAnswerToOffIsSettledByTheStatus() = rig {
+        controller.toggleFocus(300)
+        pass(500)
+        plug.loseOffResponses = true
+        controller.stop()
+        pass(500)
+        assertEquals(Phase.Idle, state.phase)
+        assertEquals("ENLARGER OFF", state.rightStatus)
+        assertTrue(failures.isEmpty())
+    }
+
+    @Test
+    fun stopFailedClosesItselfWhenTheConnectionReturns() = rig {
+        stopFailedInFocus()
+        plug.offline = false
+        plug.loseOffResponses = true
+        pass(1200)
+        assertEquals(Phase.Idle, state.phase)
+        assertEquals(false, state.output)
+        assertEquals("ENLARGER OFF CONFIRMED", state.notice?.text)
+        assertFalse(plug.lampOn)
+        assertEquals(StopOutcome.CONFIRMED, failures.last().second)
+        assertTrue(failures.last().first > failures.first().first)
+        pass(500)
+        assertEquals(PlugLink.OK, state.link)
+    }
+
+    @Test
+    fun returnOfTheAppOrWifiSendsOffAtOnce() = rig {
+        stopFailedInFocus()
+        plug.offline = false
+        controller.retryOff()
+        pass(81)
+        assertEquals(Phase.Idle, state.phase)
+        assertFalse(plug.lampOn)
+    }
+
+    @Test
+    fun retryDoesNothingWithoutAnUnconfirmedStop() = rig {
+        controller.start(5.0, 0)
+        pass(1000)
+        controller.retryOff()
+        controller.lightIsOff()
+        pass(1000)
+        assertTrue(state.phase is Phase.Exposing)
+        assertEquals(listOf("ON 5.0"), plug.commands)
+    }
+
+    @Test
+    fun hammeringOffDoesNotCutOffTheAttempts() = rig {
+        stopFailedInFocus()
+        plug.offline = false
+        plug.latencyMs = 450
+        repeat(15) {
+            controller.stop()
+            pass(200)
+        }
+        assertEquals(Phase.Idle, state.phase)
+        assertFalse(plug.lampOn)
+    }
+
+    @Test
+    fun leavingStopFailedKeepsSendingOffAndBlocksExposures() = rig {
+        stopFailedInFocus()
+        controller.lightIsOff()
+        assertEquals(Phase.Idle, state.phase)
+        assertEquals("PLUG OFFLINE", state.leftStatus)
+        assertEquals("VERIFY PLUG", state.rightStatus)
+        val sent = plug.commands.count { it == "OFF" }
+        assertFalse(controller.start(5.0, 0))
+        assertEquals("PLUG OFFLINE", state.notice?.text)
+        controller.toggleFocus(300)
+        controller.setForeground(false)
+        controller.setForeground(true)
+        controller.setPreferences(PlugPreferences(ledOn = false))
+        pass(10_000)
+        assertEquals("PLUG OFFLINE", state.leftStatus)
+        assertEquals("VERIFY PLUG", state.rightStatus)
+        assertTrue(plug.commands.count { it == "OFF" } > sent)
+        assertEquals(1, onCommands)
+
+        plug.offline = false
+        pass(1700)
+        assertEquals("ENLARGER OFF CONFIRMED", state.notice?.text)
+        assertEquals("ENLARGER OFF", state.rightStatus)
+        assertFalse(plug.lampOn)
+        assertEquals(
+            listOf(StopOutcome.OPEN, StopOutcome.LEFT, StopOutcome.LEFT_CONFIRMED),
+            failures.map { it.second },
+        )
+        assertTrue(controller.start(5.0, 0))
+        pass(500)
+        assertEquals(2, onCommands)
+    }
+
+    @Test
+    fun anotherPlugEndsThePendingOff() = rig {
+        stopFailedInFocus()
+        controller.lightIsOff()
+        val other = FakeEnlargerPlugClient(clock = { 0L })
+        controller.setClient(other)
+        val sent = plug.commands.size
+        pass(5000)
+        assertEquals(sent, plug.commands.size)
+        assertEquals(PlugLink.OK, state.link)
+        assertFalse(state.offPending)
+        assertEquals(StopOutcome.PLUG_CHANGED, failures.last().second)
+    }
+
+    @Test
+    fun failedStopInAnExposureCanBeLeftToo() = rig {
+        controller.start(300.0, 0)
+        pass(3000)
+        plug.offline = true
+        controller.stop()
+        pass(3000)
+        controller.lightIsOff()
+        assertFalse(controller.start(5.0, 0))
+        plug.offline = false
+        controller.retryOff()
+        pass(100)
+        assertFalse(plug.lampOn)
+        assertFalse(state.offPending)
     }
 }
