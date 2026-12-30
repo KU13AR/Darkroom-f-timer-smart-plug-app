@@ -114,7 +114,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     /** The lamp is working, or AUTO is about to light it. */
     val canStop get() = plug.value.stoppable || gapEndsAtMs.value != null
 
-    fun stop() = if (gapEndsAtMs.value != null) strips.end() else enlarger.stop()
+    fun stop() = if (canStop) strips.stop() else enlarger.stop()
 
     fun toggleFocus() {
         val lit = plug.value.phase == Phase.Focus || plug.value.output == true
@@ -284,8 +284,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
 
     fun newTest() {
         if (!editable) return
-        strips.clear()
-        setScreen { it.copy(pickedStrip = null) }
+        if (strips.clear()) setScreen { it.copy(pickedStrip = null) }
     }
 
     fun endTest() {

@@ -161,7 +161,7 @@ class DevTimerTest {
         assertEquals(24_000, elapsed)
         assertEquals(12 * 60_000L + 24_000, state.totalElapsedMs(12 * 60_000L + 24_000))
         val expected = (0 until 12).flatMap {
-            listOf(Cue.DEV_HALF to it * 60L + 30, Cue.DEV_END to it * 60L + 60)
+            listOf(Cue.DEV_HALF to it * 60L + 30, Cue.DEV_ROUND to it * 60L + 60)
         }
         assertEquals(expected, cues)
         timer.press(60)
@@ -182,7 +182,12 @@ class DevTimerTest {
         pass(1000)
         assertTrue(state.finished)
         pass(200_000)
-        assertEquals(listOf(90L, 180L, 270L), cues.filter { it.first == Cue.DEV_END }.map { it.second })
+        assertEquals(
+            listOf(Cue.DEV_ROUND to 90L, Cue.DEV_ROUND to 180L, Cue.DEV_END to 270L),
+            cues.filter { it.first == Cue.DEV_ROUND || it.first == Cue.DEV_END },
+        )
+        // A round that ends on a minute or half-minute gives only its own signal.
+        assertEquals(cues.size, cues.map { it.second }.toSet().size)
     }
 
     @Test
@@ -191,7 +196,7 @@ class DevTimerTest {
         var slept = 0L
         val ends = mutableListOf<Long>()
         val now = { currentTime + slept }
-        val timer = DevTimer(backgroundScope, { now() / 400 * 400 }, { if (it == Cue.DEV_END) ends += now() }) { true }
+        val timer = DevTimer(backgroundScope, { now() / 400 * 400 }, { if (it == Cue.DEV_ROUND) ends += now() }) { true }
         timer.press(70)
         advanceTimeBy(10 * 70_000L + 1000)
         runCurrent()

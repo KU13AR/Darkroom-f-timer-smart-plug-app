@@ -15,7 +15,7 @@ Package `cz.kubav.darkroomtimer`. Target phone: dedicated Xiaomi Mi 9.
 ## Shelly rules
 - Private IPv4 only (loopback only in tests); no hostnames, redirects or proxies.
 - START only after a fresh confirmed `output == false`; blocked while FOCUS is on.
-- A test strip advances only after a confirmed exposure. STOP, doubt or a killed app ends it; results stay frozen until NEW TEST.
+- A test strip advances only after a confirmed exposure. STOP, doubt or a killed app ends it; results stay frozen until NEW, also with no finished strip.
 - Never re-fire an exposure automatically. A lost START response = UNKNOWN: send OFF, verify, CHECK PAPER.
 - STOP bypasses the mutex and cancels everything in flight.
 - The plug's `toggle_after` ends the exposure; the phone only displays the countdown.
@@ -43,7 +43,7 @@ Package `cz.kubav.darkroomtimer`. Target phone: dedicated Xiaomi Mi 9.
 ## Traps already hit
 - Nothing in the window may take key focus: Android otherwise swallows the first ENTER after a touch, so STOP is lost. Check on a device: tap START, then press ENTER once.
 - USE, SET and DONE sit where START appears next. Every screen change must call `lockStart()`, or a double tap lights the lamp.
-- The main button stays in the same place in every mode, and banners never cover it or the time.
+- The main button stays in the same place in every mode, and banners never cover it or the time. Exception (user decision 2026-12-31): in TEST it is 92 dp high above a 72 dp END / NEW button with a 16 dp gap; it still overlaps the others.
 - Android shows a bright "Viewing full screen" panel on the very first launch. It cannot be suppressed; README covers it.
 
 ## Spec and decisions
@@ -51,7 +51,7 @@ Package `cz.kubav.darkroomtimer`. Target phone: dedicated Xiaomi Mi 9.
 - No USB keypad for now: everything must work by touch alone. Hardware keys stay supported, but the "ENTER = START / STOP" hint is gone.
 - UI says STOP with fractions (−½), never EV or decimals of a stop.
 - Look: 10 dp rounded outlines, four equal tabs FOCUS / TEST / PRINT / DEV, START shows its time. START has a 3 dp outline; STOP 6 dp, larger text and a square.
-- Keypad: shows PREV and the range, SET repeats the value. No ±1 s / ±1 EV keys; fine-tuning belongs in PRINT. Base minimum is 0.3 s.
+- Keypad: shows PREV and the range (in PRINT and TEST on two large lines), SET repeats the value. No ±1 s / ±1 EV keys; fine-tuning belongs in PRINT. Base minimum is 0.3 s.
 - Strip to PRINT takes two steps (tap a row, then USE ... IN PRINT): sets the time, offset 0, and the LINEAR or F-STOP mode of the test.
 - SETTINGS is a button in the top row (tap or hold), plus the PLUG SETUP banner. TOOLS is gone; DODGE & BURN and SPLIT-GRADE need another place in phase 3.
 - FIND PLUG replaces mDNS: it reads `/shelly` on the phone's own /24 Wi-Fi network, only when tapped, and never sends a command.
@@ -66,8 +66,8 @@ Package `cz.kubav.darkroomtimer`. Target phone: dedicated Xiaomi Mi 9.
 - Two separate steps: for − and + (0.1, 1 s or 1 to ⅛ stop) and between strips (0.5, 1, 2, 5 s or 1 to ⅛ stop).
 - BASE of TEST STRIP opens a panel like PRINT; the main TEST STRIP screen keeps its table.
 - TEST STRIP takes 2 to 10 strips (`StepSlider`, default 5). An even count has no middle: BASE goes to strip count / 2 + 1 (`StripSetup.baseStrip`). A table that does not fit scrolls, follows the current strip and shows half a row at the edge; the time keeps at least 80 dp. The triangles on BASE and the setup box mean "opens an editor"; only on this screen.
-- AUTO test strip (`StripSequencer`): dark gap of 3, 5, 7, 10, 15 or 30 s, three beeps, only STOP, no pause. The next strip fires only after a confirmed end, never in the background; NOT_STARTED waits for START.
-- DEV (`DevTimer`, independent of the plug): one turn of the dial is the whole time, marks at full minutes, no pause (removed at the user's request). One tap or key press starts, the next one stops (user decision 2026-12-30: hands are busy; no hold, no double tap, no vibration). `DevTimer.press` ignores everything 0.6 s after a start, stop or end. STOPPED AT keeps the elapsed time. REPEAT (`devRepeat`, saved) restarts the interval, counted from the first start; switched off, the current round is the last. Signals every 30 s and 60 s, end signal three times after every round; DONE and STOPPED AT stay until the next start or time change, runs on across tabs. Replaces part of TRAY TIMER.
+- AUTO test strip (`StripSequencer`): dark gap of 3, 5, 7, 10, 15 or 30 s, three beeps, only STOP, no pause. STOP is `StripSequencer.stop()` in both modes and always leads to NEW; END is offered only while a test waits for START. NEW is ignored for 0.6 s after a test was ended. The next strip fires only after a confirmed end, never in the background; NOT_STARTED waits for START.
+- DEV (`DevTimer`, independent of the plug): one turn of the dial is the whole time, marks at full minutes, no pause (removed at the user's request). One tap or key press starts, the next one stops (user decision 2026-12-30: hands are busy; no hold, no double tap, no vibration). `DevTimer.press` ignores everything 0.6 s after a start, stop or end. STOPPED AT keeps the elapsed time. REPEAT (`devRepeat`, saved) restarts the interval, counted from the first start; switched off, the current round is the last. Signals every 30 s and 60 s, one end signal (`DEV_ROUND`) after a round that continues, three (`DEV_END`) at the real end; DONE and STOPPED AT stay until the next start or time change, runs on across tabs. Replaces part of TRAY TIMER.
 - Brightness: window override only, reapplied on resume and focus. Measured on an Android 17 emulator: it reaches the display service unchanged with adaptive brightness on and off. If a phone still ignores it, the cause is in Android; no workaround.
 - ABOUT: version, "Made for the darkroom community by KU13AR.", "License: GPL-3.0. No warranty.", GitHub link as CONTACT (never the e-mail: the repository is public), diagnostics without IP and Wi-Fi name. Copying goes through a red panel, because Android 13+ then shows a bright one. Details of the last real plug are cached (`SeenPlug`), cleared when the IP changes, never taken from the simulated plug.
 - Version is in `app/build.gradle.kts`: raise `versionName` and `versionCode` with every release. License GPL-3.0-or-later, copyright KU13AR. Third-party licenses are listed in README: update the table when a dependency changes.
@@ -83,5 +83,6 @@ Package `cz.kubav.darkroomtimer`. Target phone: dedicated Xiaomi Mi 9.
 - Version 0.2.0 (brightness, lighter reds, outlined buttons, equal tabs, DEV without pause, ABOUT, diagnostics, license) is done and checked in the emulator, also at 360 x 740 dp. The adaptive brightness problem on the Pixel is still open: `dumpsys display` from the phone is needed.
 - AUTO test strip and DEV are done too; checked in the emulator (sounds not audible there), not yet by the user. Next: fix what the user finds on the Pixel.
 - Version 0.3.0 (STOP FAILED fix, DEV with one tap and REPEAT, 2 to 10 strips, ABOUT texts) is done, checked with unit tests and in the emulator at 360 x 740 dp against a simulated plug; not yet by the user. Still open: the user's test whether OFF cancels `toggle_after` on the real plug.
+- Version 0.3.1-beta (2026-12-31, the first one the user calls a valid beta): STOP leads to NEW in MANUAL and AUTO, large END / NEW, single round signal in DEV, scroll to DARK PAUSE, two-line PREV and RANGE. Checked with unit tests and in the emulator, not yet by the user.
 - Phase 3 (DODGE & BURN, SPLIT-GRADE) waits until the user asks.
 - The user writes Czech; answer in Czech. The app and the docs stay in English.

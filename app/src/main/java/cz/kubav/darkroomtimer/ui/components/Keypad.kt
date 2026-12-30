@@ -24,7 +24,8 @@ import androidx.compose.ui.unit.min
 import cz.kubav.darkroomtimer.ui.theme.Darkroom
 
 /**
- * The only way to type anything. [hint] shows the previous value and the allowed range.
+ * The only way to type anything. [hint] shows the previous value and the allowed range; with
+ * [range] both get a larger line of their own.
  * SET stays disabled until [isValid]; it repeats the value it is about to store.
  */
 @Composable
@@ -38,6 +39,7 @@ fun DarkroomKeypad(
     onDismiss: () -> Unit,
     initial: String = "",
     signed: Boolean = false,
+    range: String? = null,
     maxPoints: Int = 1,
     format: (String) -> String = { it.replace('-', '−') },
 ) {
@@ -78,10 +80,15 @@ fun DarkroomKeypad(
         }
         Box(Modifier.fillMaxWidth().height(2.dp).background(Darkroom.Red))
         val warn = text.isNotEmpty() && !valid
-        Label(
-            hint, 16.dp, Modifier.fillMaxWidth(),
-            if (warn) Darkroom.Red else Darkroom.Dim, TextAlign.Center,
-        )
+        val rangeColor = if (warn) Darkroom.Red else Darkroom.Dim
+        if (range == null) {
+            Label(hint, 16.dp, Modifier.fillMaxWidth(), rangeColor, TextAlign.Center)
+        } else {
+            Column {
+                Label(hint, 32.dp, Modifier.fillMaxWidth(), align = TextAlign.Center)
+                Label(range, 24.dp, Modifier.fillMaxWidth(), rangeColor, TextAlign.Center)
+            }
+        }
         val corner = if (signed) "±" else if (maxPoints == 0) "00" else "."
         listOf("123", "456", "789").map { row -> row.map { it.toString() } }
             .plusElement(listOf(corner, "0", "DEL"))

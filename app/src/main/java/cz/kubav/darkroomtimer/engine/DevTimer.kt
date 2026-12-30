@@ -33,7 +33,8 @@ data class DevState(
 
 /**
  * Paper development, without a pause. Independent of the plug and of the screen that is open.
- * Signals every 30 seconds, differently at whole minutes, and at the end of every round.
+ * Signals every 30 seconds, differently at whole minutes, at the end of
+ * every round that continues, and at the real end.
  */
 class DevTimer(
     private val scope: CoroutineScope,
@@ -89,7 +90,7 @@ class DevTimer(
             // More than one round may have passed while the phone slept.
             val done = ((clock() - startedAt) / total).toInt()
             _state.value = _state.value.copy(roundsDone = done)
-            if (clock() - end < MARK_MS / 2) cue(Cue.DEV_END)
+            if (clock() - end < MARK_MS / 2) cue(Cue.DEV_ROUND)
         }
         changedAt = clock()
         _state.value = DevState(finished = true)

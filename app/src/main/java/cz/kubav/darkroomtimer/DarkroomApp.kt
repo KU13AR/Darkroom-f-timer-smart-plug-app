@@ -139,7 +139,7 @@ class AppContainer(app: Application) {
     private fun onCue(cue: Cue) {
         val s = _settings.value ?: return
         val enabled = when (cue) {
-            Cue.COUNT_IN, Cue.DEV_HALF, Cue.DEV_MINUTE, Cue.DEV_END -> true
+            Cue.COUNT_IN, Cue.DEV_HALF, Cue.DEV_MINUTE, Cue.DEV_ROUND, Cue.DEV_END -> true
             Cue.TICK -> s.metronome
             Cue.START, Cue.END -> s.startEndBeep
         }

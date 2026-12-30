@@ -12,6 +12,7 @@ import cz.kubav.darkroomtimer.engine.Phase
 import cz.kubav.darkroomtimer.engine.StripSequencer
 import cz.kubav.darkroomtimer.plug.FakeEnlargerPlugClient
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.currentTime
@@ -168,9 +169,15 @@ class TestStripTest {
             controller, test.backgroundScope, { test.currentTime }, { cues += it to test.currentTime },
         )
         val current get() = strips.test.value
+        val now get() = test.currentTime
 
         fun fire(setup: StripSetup = StripSetup(), base: Double = 10.0, offset: Int = 0) =
             strips.fireNext(base, setup, offset, countIn = false)
+
+        /** The button on the plug itself. */
+        fun lightByHand() {
+            test.backgroundScope.launch { plug.switchOn(100.0) }
+        }
 
         fun pass(ms: Long) {
             test.advanceTimeBy(ms)
@@ -242,12 +249,25 @@ class TestStripTest {
     }
 
     @Test
-    fun stopDuringTheFirstStripLeavesNoResults() = rig {
-        fire()
-        pass(1000)
-        controller.stop()
-        pass(1000)
-        assertNull(current)
+    fun stopDuringTheFirstStripWaitsForNewInBothModes() = rig {
+        for (setup in listOf(StripSetup(), auto)) {
+            fire(setup)
+            pass(1000)
+            assertTrue(plug.lampOn)
+            val sent = plug.commands.size
+            strips.stop()
+            pass(200)
+            assertFalse(plug.lampOn)
+            assertEquals("OFF", plug.commands[sent])
+            assertTrue(current!!.stopped)
+            assertEquals(0, current!!.fired)
+            pass(60_000)
+            fire(setup)
+            pass(1000)
+            assertEquals(1, plug.commands.drop(sent).size)
+            assertTrue(strips.clear())
+            assertNull(current)
+        }
     }
 
     @Test
@@ -294,7 +314,45 @@ class TestStripTest {
         pass(8000)
         strips.end()
         assertTrue(current!!.stopped)
-        strips.clear()
+        assertEquals(1, current!!.fired)
+        pass(1000)
+        assertTrue(strips.clear())
+        assertNull(current)
+    }
+
+    @Test
+    fun doubleTapOnEndDoesNotPressNewInBothModes() = rig {
+        for (setup in listOf(StripSetup(), auto)) {
+            fire(setup)
+            pass(2000)
+            // AUTO waits for START, and offers END, only after the app was left.
+            strips.setForeground(false)
+            pass(6000)
+            strips.setForeground(true)
+            assertTrue(current!!.running)
+            assertFalse(strips.clear())
+            strips.end()
+            pass(StripSequencer.GUARD_MS - 1)
+            assertFalse(strips.clear())
+            assertTrue(current!!.stopped)
+            pass(1)
+            assertTrue(strips.clear())
+            assertNull(current)
+            fire(setup)
+            pass(1000)
+            assertTrue(current!!.running)
+            strips.stop()
+            pass(1000)
+            strips.clear()
+        }
+    }
+
+    @Test
+    fun newWorksAtOnceAfterACompletedTest() = rig {
+        fire(auto)
+        pass(90_000)
+        assertTrue(current!!.complete)
+        assertTrue(strips.clear())
         assertNull(current)
     }
 
@@ -323,10 +381,41 @@ class TestStripTest {
         pass(7000)
         assertNotNull(strips.gapEndsAtMs.value)
         fire(auto)
-        strips.end()
-        pass(30_000)
+        val beeps = cues.size
+        strips.stop()
+        assertNull(strips.gapEndsAtMs.value)
+        pass(60_000)
         assertTrue(current!!.stopped)
-        assertEquals(1, plug.commands.size)
+        assertEquals(1, current!!.fired)
+        // The plug has already confirmed OFF, so nothing at all is sent.
+        assertEquals(listOf("ON 5.0"), plug.commands)
+        assertEquals(beeps, cues.size)
+        assertTrue(strips.clear())
+        assertNull(current)
+    }
+
+    @Test
+    fun stopAtTheLastMomentOfTheGapFiresNothing() = rig {
+        fire(auto)
+        pass(6000)
+        pass(strips.gapEndsAtMs.value!! - now - 1)
+        strips.stop()
+        pass(60_000)
+        assertEquals(listOf("ON 5.0"), plug.commands)
+    }
+
+    @Test
+    fun stopInTheGapSwitchesOffALampLitByHand() = rig {
+        fire(auto.copy(gapSeconds = 30))
+        pass(7000)
+        lightByHand()
+        pass(6000)
+        assertEquals(true, controller.state.value.output)
+        strips.stop()
+        pass(1000)
+        assertFalse(plug.lampOn)
+        assertTrue(current!!.stopped)
+        assertEquals(1, current!!.fired)
     }
 
     @Test
@@ -334,8 +423,12 @@ class TestStripTest {
         fire(auto)
         pass(12_000)
         assertEquals(2, plug.commands.size)
-        controller.stop()
-        pass(30_000)
+        strips.stop()
+        pass(200)
+        assertFalse(plug.lampOn)
+        pass(120_000)
+        assertNull(strips.gapEndsAtMs.value)
+        assertEquals(listOf("ON 5.0", "ON 2.07", "OFF"), plug.commands)
         assertTrue(current!!.stopped)
         assertEquals(1, current!!.fired)
         assertEquals("OFF", plug.commands.last())

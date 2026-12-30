@@ -74,7 +74,7 @@ data class EnlargerState(
         }
 }
 
-enum class Cue { COUNT_IN, START, TICK, END, DEV_HALF, DEV_MINUTE, DEV_END }
+enum class Cue { COUNT_IN, START, TICK, END, DEV_HALF, DEV_MINUTE, DEV_ROUND, DEV_END }
 
 /** Plug settings the user wants enforced on every connection. */
 data class PlugPreferences(val ledOn: Boolean = true, val initialStateOff: Boolean = false)

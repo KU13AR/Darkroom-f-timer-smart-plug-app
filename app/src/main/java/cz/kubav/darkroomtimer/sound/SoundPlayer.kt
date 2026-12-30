@@ -47,12 +47,15 @@ class SoundPlayer(context: Context) {
         }
     }
 
-    /** The development timer reuses the known tones; its end is the usual one three times. */
+    /**
+     * The development timer reuses the known tones; a round ends with the usual end tone, the
+     * last one with three of them.
+     */
     private fun samplesFor(cue: Cue): ShortArray = when (cue) {
         Cue.COUNT_IN, Cue.DEV_HALF -> tone(660.0, 90)
         Cue.TICK -> tone(1000.0, 30, level = 0.5)
         Cue.START, Cue.DEV_MINUTE -> tone(880.0, 150)
-        Cue.END -> endTone()
+        Cue.END, Cue.DEV_ROUND -> endTone()
         Cue.DEV_END -> endTone() + silence(350) + endTone() + silence(350) + endTone()
     }
 

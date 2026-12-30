@@ -3,6 +3,8 @@
 An offline f-stop enlarger timer for Android. It switches the enlarger through a Shelly Gen2+ smart plug
 (primary target: Shelly Plug M Gen3) over local Wi-Fi. No cloud, no account.
 
+**Beta (0.3.1).** Try it with SIMULATED PLUG first, and check your own plug with scrap paper before you rely on it.
+
 Available now: PRINT, FOCUS and TEST (test strips, in seconds or in stops) and DEV, a timer for developing paper. Dodge & burn and split-grade come later.
 
 ## Build and install
@@ -71,7 +73,8 @@ materials must not see the screen at all.
    With AUTO the first START runs all strips. Between them the lamp stays off for 3 to 30 s (5 by default) while you
    move the card, and the last three seconds beep. Only STOP interrupts it, and STOP ends the test. If you leave the
    app or the plug does not answer, AUTO waits for START instead of lighting the lamp.
-3. STOP or CHECK PAPER ends the test. Start again on fresh paper. Opening another tab asks first: END TEST STRIP or STAY.
+3. STOP or CHECK PAPER ends the test and leads to NEW, in MANUAL and AUTO alike. Between strips END does the same.
+   Start again on fresh paper. Opening another tab asks first: END TEST STRIP or STAY.
 4. The results stay stored, also after closing the app. Develop the strip, judge it in normal light,
    tap the best row and press USE ... IN PRINT. It becomes the new time in PRINT, in the same LINEAR or F-STOP mode.
 5. If the right time lies between two strips, fine-tune it in PRINT with a small step.
@@ -85,7 +88,8 @@ Choose 1:00, 1:30, 2:00 or SET your own time from 0:30 to 10:00, then press play
 whole time, with a mark at every full minute. The large number is the time left. One tap
 starts and one tap stops; taps within 0.6 s of a start, a stop or the end are ignored, so a double tap does no harm. After a
 stop, STOPPED AT shows how long the paper has been in the developer. There is no pause. There is one beep every 30 s, a
-different one every full minute, and the end signal sounds three times. DONE and STOPPED AT stay until the next start.
+different one every full minute, and the end signal sounds three times. With REPEAT a round that continues ends with a
+single end signal. DONE and STOPPED AT stay until the next start.
 
 The button with the round arrow is REPEAT (filled = on, remembered). The time then starts again by itself, with the same
 signals in every round, and the clock shows the round and the total time. Switched off while running, the current round is

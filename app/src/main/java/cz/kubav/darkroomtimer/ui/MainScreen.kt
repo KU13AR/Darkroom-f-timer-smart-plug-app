@@ -35,11 +35,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -121,13 +123,18 @@ fun DarkroomRoot(model: MainViewModel) {
 internal val BIG_BUTTON_HEIGHT = 109.dp
 internal val FOOTER_HEIGHT = 48.dp
 
+/** TEST has a large second button, END or NEW, so START and STOP are lower there. */
+private val TEST_BUTTON_HEIGHT = 92.dp
+private val TEST_FOOTER_HEIGHT = 72.dp
+private val TEST_FOOTER_GAP = 16.dp
+
 /** The fraction glyphs are small for their font size. */
 private val FRACTION_SIZE = 36.dp
 
 /** Nothing can be exposed in these states, so the way to the plug settings is shown openly. */
 internal val UNREACHABLE = setOf(PlugLink.OFFLINE, PlugLink.AUTH_ERROR, PlugLink.BAD_GEN1)
 
-/** Every mode keeps its main button in the same place, so it can be found in the dark. */
+/** The main buttons of all modes overlap for the most part, so they can be found in the dark. */
 @Composable
 private fun MainScreen(
     model: MainViewModel,
@@ -170,7 +177,13 @@ private fun MainScreen(
             model, screen, plug, hideOffline = test?.running == true || settings.tab == Tab.DEV,
             Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = BIG_BUTTON_HEIGHT + FOOTER_HEIGHT + 8.dp),
+                .padding(
+                    bottom = 8.dp + if (settings.tab == Tab.TEST_STRIP) {
+                        TEST_BUTTON_HEIGHT + TEST_FOOTER_GAP + TEST_FOOTER_HEIGHT
+                    } else {
+                        BIG_BUTTON_HEIGHT + FOOTER_HEIGHT
+                    },
+                ),
         )
     }
 }
@@ -240,16 +253,6 @@ private fun <T> Joined(
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun Footer(text: String, onClick: () -> Unit) {
-    Box(
-        Modifier.fillMaxWidth().height(FOOTER_HEIGHT).clickable(null, null, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Label(text, 16.dp, color = Darkroom.Dim)
     }
 }
 
@@ -509,7 +512,11 @@ private fun ColumnScope.TestStripPane(
     }
     Spacer(Modifier.height(8.dp))
     if (picking) {
-        val title = if (test.complete) "PICK THE BEST STRIP" else "TEST STOPPED · PICK A STRIP"
+        val title = when {
+            test.complete -> "PICK THE BEST STRIP"
+            test.fired == 0 -> "TEST STOPPED"
+            else -> "TEST STOPPED · PICK A STRIP"
+        }
         Label(title, 18.dp, Modifier.height(26.dp))
     } else {
         // Before the first strip the same line says why the test cannot start.
@@ -681,30 +688,52 @@ private fun TestStripButtons(
             test?.baseSeconds ?: settings.baseSeconds, test?.setup ?: settings.stripSetup,
         )
         val seconds = ExposureTiming.formatSeconds(rows[test?.fired ?: 0].firingSeconds)
-        BigButton("START $seconds s", busy, model)
+        BigButton("START $seconds s", busy, model, TEST_BUTTON_HEIGHT)
         if (test != null && test.fired > 0 && !busy) {
-            Footer("END TEST", model::endTest)
+            TestFooter("END", model::endTest)
         } else {
-            Spacer(Modifier.height(FOOTER_HEIGHT))
+            Spacer(Modifier.height(TEST_FOOTER_GAP + TEST_FOOTER_HEIGHT))
         }
     } else {
         val picked = screen.pickedStrip?.let { test.rows.getOrNull(it) }
         val seconds = picked?.let { ExposureTiming.formatSeconds(it.targetSeconds) }
         ActionButton(
-            if (seconds != null) "USE $seconds s IN PRINT" else "TAP THE BEST STRIP",
+            when {
+                seconds != null -> "USE $seconds s IN PRINT"
+                test.fired == 0 -> "NO FINISHED STRIP"
+                else -> "TAP THE BEST STRIP"
+            },
             27.dp, model::usePickedStrip,
-            Modifier.fillMaxWidth().height(BIG_BUTTON_HEIGHT), enabled = picked != null,
+            Modifier.fillMaxWidth().height(TEST_BUTTON_HEIGHT), enabled = picked != null,
         )
-        Footer("NEW TEST", model::newTest)
+        TestFooter("NEW", model::newTest, enabled = !busy)
     }
+}
+
+/** END and NEW share this place. Always smaller than STOP. */
+@Composable
+private fun TestFooter(text: String, onClick: () -> Unit, enabled: Boolean = true) {
+    Spacer(Modifier.height(TEST_FOOTER_GAP))
+    DarkroomButton(
+        text, 32.dp, onClick,
+        Modifier.fillMaxWidth().height(TEST_FOOTER_HEIGHT), enabled = enabled,
+    )
 }
 
 @Composable
 private fun StripSetupSheet(model: MainViewModel, setup: StripSetup, baseSeconds: Double) {
+    val scroll = rememberScrollState()
+    var autoTaps by remember { mutableIntStateOf(0) }
+    LaunchedEffect(autoTaps) {
+        if (autoTaps == 0) return@LaunchedEffect
+        // DARK PAUSE is the last group; it has a size only after the next frame.
+        withFrameNanos {}
+        scroll.animateScrollTo(scroll.maxValue)
+    }
     Column(Modifier.fillMaxSize().background(Darkroom.Black).blockTouches()) {
         // Scrolls on small phones; DONE stays in sight.
         Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()),
+            Modifier.weight(1f).verticalScroll(scroll),
             verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.Bottom),
         ) {
             Label("TEST STRIP SETUP", 22.dp, Modifier.fillMaxWidth(), align = TextAlign.Center)
@@ -754,6 +783,7 @@ private fun StripSetupSheet(model: MainViewModel, setup: StripSetup, baseSeconds
             SetupGroup("STARTING THE STRIPS")
             Choices(listOf(false to "MANUAL", true to "AUTO"), setup.auto) { auto ->
                 model.editStrip { it.copy(auto = auto) }
+                if (auto) autoTaps++
             }
             if (setup.auto) {
                 SetupGroup("DARK PAUSE BETWEEN STRIPS (SECONDS)")
@@ -779,14 +809,19 @@ private fun SetupGroup(title: String) {
  * STOP fires on touch-down, START on release.
  */
 @Composable
-private fun BigButton(startText: String, stop: Boolean, model: MainViewModel) {
+private fun BigButton(
+    startText: String,
+    stop: Boolean,
+    model: MainViewModel,
+    height: Dp = BIG_BUTTON_HEIGHT,
+) {
     var pressed by remember { mutableStateOf(false) }
     val isStop by rememberUpdatedState(stop)
     val fill = if (pressed) Darkroom.Dark else Darkroom.Black
     Box(
         Modifier
             .fillMaxWidth()
-            .height(BIG_BUTTON_HEIGHT)
+            .height(height)
             .clip(Corner)
             .background(fill)
             .border(if (stop) 6.dp else 3.dp, Darkroom.Red, Corner)
@@ -975,7 +1010,8 @@ private fun TimeKeypad(model: MainViewModel, settings: AppSettings) {
     DarkroomKeypad(
         title = if (inPrint && settings.linear) "SET TIME" else "SET BASE TIME",
         unit = "s",
-        hint = "PREV ${ExposureTiming.formatSeconds(settings.baseSeconds)} s · $low–${high.toInt()} s",
+        hint = "PREV ${ExposureTiming.formatSeconds(settings.baseSeconds)} s",
+        range = "RANGE $low–${high.toInt()} s",
         maxLength = 6,
         isValid = { text ->
             val value = text.toDoubleOrNull()

@@ -26,6 +26,7 @@ class StripSequencer(
     private var gapJob: Job? = null
     private var relayOffsetMs = 0
     private var foreground = true
+    private var endedAtMs: Long? = null
 
     /** Null until the first strip of a test is fired. */
     val test: StateFlow<StripTest?> = _test.asStateFlow()
@@ -63,7 +64,8 @@ class StripSequencer(
     }
 
     private fun onResult(result: ExposureResult) {
-        val test = _test.value ?: return
+        // After stop() the result is already known.
+        val test = _test.value?.takeIf { it.running } ?: return
         val next = when (result) {
             ExposureResult.COMPLETED -> test.copy(fired = test.fired + 1)
             // Nothing reached the paper: the same strip can be fired again.
@@ -103,18 +105,37 @@ class StripSequencer(
         if (!active) cancelGap()
     }
 
+    /**
+     * STOP, the same for MANUAL and AUTO, during an exposure and in the dark gap: nothing more is
+     * fired, the lamp goes off and the test waits for [clear]. Sends no OFF when the plug has
+     * already confirmed that the lamp is off.
+     */
+    fun stop() {
+        end()
+        enlarger.stop()
+    }
+
     /** Ends a running test between two strips. */
     fun end() {
         cancelGap()
         _test.value = _test.value?.let { if (it.running) ended(it) else it }
     }
 
-    /** With no finished strip there is nothing to choose from. */
-    private fun ended(test: StripTest) = if (test.fired == 0) null else test.copy(stopped = true)
+    /** Stays on screen even without a finished strip, so STOP always leads to the same place. */
+    private fun ended(test: StripTest): StripTest {
+        endedAtMs = clock()
+        return test.copy(stopped = true)
+    }
 
-    /** Drops the results, ready for a new test. */
-    fun clear() {
-        if (_test.value?.running != true) _test.value = null
+    /**
+     * Drops the results, ready for a new test. NEW takes the place of END, so it is ignored
+     * shortly after a test was ended: a double tap must not press both.
+     */
+    fun clear(): Boolean {
+        val ended = endedAtMs
+        if (_test.value?.running == true || ended != null && clock() - ended < GUARD_MS) return false
+        _test.value = null
+        return true
     }
 
     private suspend fun delayUntil(timeMs: Long) {
@@ -122,7 +143,8 @@ class StripSequencer(
         if (wait > 0) delay(wait)
     }
 
-    private companion object {
-        const val BEEPS = 3
+    companion object {
+        const val GUARD_MS = 600L
+        private const val BEEPS = 3
     }
 }
