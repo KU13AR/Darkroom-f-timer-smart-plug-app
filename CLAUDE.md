@@ -26,6 +26,7 @@ Package `cz.kubav.darkroomtimer`. Target phone: dedicated Xiaomi Mi 9.
 ## Layout
 - `core/` maths, formatting, IP and key rules; `plug/` clients; `engine/` exposure state machine. Keep `core/` and `engine/` pure Kotlin.
 - `settings/`, `sound/`, `ui/`: Android side. Colors and components live in `ui/theme` and `ui/components`.
+- `docs/GUIDE.md` is the user guide with screenshots in `docs/images` (540 x 1110, from the emulator against a simulated plug); README has the feature list. Update both, and the affected screenshots, when the UI changes.
 
 ## Phases (stop for user review after each)
 1. Theme, plug clients, PRINT, FOCUS, LINEAR MODE, sounds, keys, settings
