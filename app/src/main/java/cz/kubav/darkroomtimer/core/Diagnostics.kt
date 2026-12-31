@@ -17,7 +17,7 @@ object Diagnostics {
         stopFailures: List<StopFailure> = emptyList(),
         formatTime: (Long) -> String = Long::toString,
     ): String = listOf(
-        "Darkroom Timer ${known(appVersion)}",
+        "RedStop ${known(appVersion)}",
         "Phone: ${known(phone)}",
         "Android: ${known(android)}",
         "Plug model: ${known(plug?.model)}",

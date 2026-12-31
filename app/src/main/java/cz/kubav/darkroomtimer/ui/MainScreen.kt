@@ -111,6 +111,7 @@ fun DarkroomRoot(model: MainViewModel) {
                 Overlay.BASE -> BasePanel(model, s, screen, plug)
                 Overlay.TIME_KEYPAD -> TimeKeypad(model, s)
                 Overlay.STRIP_SETUP -> StripSetupSheet(model, s.stripSetup, s.baseSeconds)
+                Overlay.STRIP_STEP -> StripStepKeypad(model, s.stripSetup, s.baseSeconds)
                 Overlay.LEAVE_TEST -> LeaveTestDialog(model, plug)
                 Overlay.DEV_TIME -> DevTimePanel(model, s, screen)
                 Overlay.DEV_KEYPAD -> DevKeypad(model, s)
@@ -132,7 +133,7 @@ private val TEST_FOOTER_GAP = 16.dp
 private val FRACTION_SIZE = 36.dp
 
 /** Nothing can be exposed in these states, so the way to the plug settings is shown openly. */
-internal val UNREACHABLE = setOf(PlugLink.OFFLINE, PlugLink.AUTH_ERROR, PlugLink.BAD_GEN1)
+internal val UNREACHABLE = setOf(PlugLink.OFFLINE, PlugLink.AUTH_ERROR, PlugLink.BAD_GEN1, PlugLink.NO_RELAY)
 
 /** The main buttons of all modes overlap for the most part, so they can be found in the dark. */
 @Composable
@@ -431,7 +432,7 @@ private fun ColumnScope.TimeControls(
             screen.coarseLinearStep, onSelect = model::selectLinearStep,
         )
     } else {
-        Choices(StopStep.entries.map { it to it.label }, settings.step, FRACTION_SIZE, model::selectStep)
+        Choices(StopStep.entries.map { it to it.label }, settings.step, FRACTION_SIZE, onSelect = model::selectStep)
     }
     Spacer(Modifier.height(12.dp))
 }
@@ -470,13 +471,14 @@ internal fun <T> Choices(
     options: List<Pair<T, String>>,
     selected: T,
     size: Dp = if (options.any { it.second.length > 5 }) 17.dp else 24.dp,
+    enabled: (T) -> Boolean = { true },
     onSelect: (T) -> Unit,
 ) {
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         options.forEach { (value, text) ->
             DarkroomButton(
                 text, size, { onSelect(value) },
-                Modifier.weight(1f).height(56.dp), filled = value == selected,
+                Modifier.weight(1f).height(56.dp), filled = value == selected, enabled = enabled(value),
             )
         }
     }
@@ -506,7 +508,7 @@ private fun ColumnScope.TestStripPane(
         Tile(1f, "BASE", "${ExposureTiming.formatSeconds(base)} s", editable) {
             model.open(Overlay.BASE)
         }
-        Tile(2f, if (setup.auto) "${setup.mode} · AUTO" else setup.mode.name, setup.summary, editable) {
+        Tile(2f, if (setup.auto) "${setup.mode} · AUTO" else setup.mode.name, setup.summary(base), editable) {
             model.open(Overlay.STRIP_SETUP)
         }
     }
@@ -734,26 +736,53 @@ private fun StripSetupSheet(model: MainViewModel, setup: StripSetup, baseSeconds
         // Scrolls on small phones; DONE stays in sight.
         Column(
             Modifier.weight(1f).verticalScroll(scroll),
-            verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.Bottom),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Label("TEST STRIP SETUP", 22.dp, Modifier.fillMaxWidth(), align = TextAlign.Center)
-            Spacer(Modifier.height(8.dp))
-            SetupGroup("STRIPS")
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Label("${setup.count}", 60.dp)
+            Column {
+                Row(Modifier.fillMaxWidth()) {
+                    Label("STRIPS", 17.dp, Modifier.alignByBaseline())
+                    Label("${setup.count}", 60.dp, Modifier.alignByBaseline().padding(start = 12.dp))
+                    Spacer(Modifier.weight(1f))
+                    val longest = StripTest.longest(baseSeconds, setup)
+                    Label(
+                        "LONGEST ${ExposureTiming.formatSeconds(longest)} s", 17.dp,
+                        Modifier.alignByBaseline(),
+                    )
+                }
                 StepSlider(
                     "Number of strips", StripSetup.COUNTS, setup.count,
                     { count -> model.editStrip { it.copy(count = count) } },
                 )
-                val longest = StripTest.longest(baseSeconds, setup)
-                Label("LONGEST ${ExposureTiming.formatSeconds(longest)} s", 20.dp)
+                // As wide as the thumb, so the numbers sit under the ends of the line.
+                Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+                    for (end in listOf(StripSetup.COUNTS.first, StripSetup.COUNTS.last)) {
+                        Label("$end", 14.dp, Modifier.width(48.dp), Darkroom.Dim, TextAlign.Center)
+                    }
+                }
             }
             if (setup.linear) {
                 SetupGroup("STEP BETWEEN STRIPS (SECONDS)")
+                val selected = when {
+                    setup.stepIsBase -> LinearStep.BASE
+                    setup.linearStep == 1.0 -> LinearStep.ONE
+                    setup.linearStep == 2.0 -> LinearStep.TWO
+                    else -> LinearStep.SET
+                }
+                val own = if (selected == LinearStep.SET) setup.stepLabel(baseSeconds) else "SET"
                 Choices(
-                    StripSetup.LINEAR_STEPS.map { it to "${StripSetup.formatStep(it)} s" },
-                    setup.linearStep,
-                ) { step -> model.editStrip { it.copy(linearStep = step) } }
+                    listOf(
+                        LinearStep.BASE to "BASE", LinearStep.ONE to "1 s",
+                        LinearStep.TWO to "2 s", LinearStep.SET to own,
+                    ),
+                    selected, 24.dp,
+                ) { step ->
+                    when (step) {
+                        LinearStep.BASE -> model.editStrip { it.copy(stepIsBase = true) }
+                        LinearStep.ONE -> model.editStrip { it.copy(stepIsBase = false, linearStep = 1.0) }
+                        LinearStep.TWO -> model.editStrip { it.copy(stepIsBase = false, linearStep = 2.0) }
+                        LinearStep.SET -> model.open(Overlay.STRIP_STEP)
+                    }
+                }
             } else {
                 SetupGroup("STEP BETWEEN STRIPS (STOPS)")
                 Choices(StopStep.entries.map { it to it.label }, setup.step, FRACTION_SIZE) { step ->
@@ -761,13 +790,18 @@ private fun StripSetupSheet(model: MainViewModel, setup: StripSetup, baseSeconds
                 }
             }
             SetupGroup("BASE IS")
+            val middleFits = setup.middleFits(baseSeconds)
             Choices(
                 listOf(
-                    StripAnchor.CENTERED to if (setup.count % 2 == 1) "THE MIDDLE STRIP" else "STRIP ${setup.count / 2 + 1}",
                     StripAnchor.UPWARD to "STRIP 1",
+                    StripAnchor.CENTERED to if (setup.count % 2 == 1) "THE MIDDLE STRIP" else "STRIP ${setup.middleStrip}",
                 ),
-                setup.anchor,
-            ) { anchor -> model.editStrip { it.copy(anchor = anchor) } }
+                if (middleFits) setup.anchor else StripAnchor.UPWARD,
+                enabled = { it == StripAnchor.UPWARD || middleFits },
+            ) { anchor ->
+                // Without a choice STRIP 1 is no decision: the stored one comes back when it fits.
+                if (middleFits) model.editStrip { it.copy(anchor = anchor) }
+            }
             SetupGroup("EXPOSURES")
             Choices(StripMode.entries.map { it to it.name }, setup.mode) { mode ->
                 model.editStrip { it.copy(mode = mode) }
@@ -793,8 +827,29 @@ private fun StripSetupSheet(model: MainViewModel, setup: StripSetup, baseSeconds
             }
         }
         Spacer(Modifier.height(18.dp))
-        ActionButton("DONE", 34.dp, model::close, Modifier.fillMaxWidth().height(96.dp))
+        ActionButton("DONE", 34.dp, model::close, Modifier.fillMaxWidth().height(72.dp))
     }
+}
+
+private enum class LinearStep { BASE, ONE, TWO, SET }
+
+@Composable
+private fun StripStepKeypad(model: MainViewModel, setup: StripSetup, baseSeconds: Double) {
+    val low = StripSetup.MIN_LINEAR_STEP
+    val high = StripSetup.MAX_LINEAR_STEP
+    DarkroomKeypad(
+        title = "STEP BETWEEN STRIPS",
+        unit = "s",
+        hint = "PREV ${setup.stepLabel(baseSeconds)}",
+        range = "RANGE $low–${high.toInt()} s",
+        maxLength = 4,
+        isValid = { text ->
+            val value = text.toDoubleOrNull()
+            value != null && value in low..high && text.substringAfter('.', "").length <= 1
+        },
+        onConfirm = { model.setStripStep(it.toDouble()) },
+        onDismiss = model::close,
+    )
 }
 
 @Composable

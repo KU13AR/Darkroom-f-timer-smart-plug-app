@@ -24,27 +24,48 @@ data class StripSetup(
     /** Strips [linearStep] seconds apart instead of [step] stops apart. */
     val linear: Boolean = false,
     val linearStep: Double = 2.0,
+    /** LINEAR only: the step equals BASE and [linearStep] waits. Off here, so older saved tests keep their step. */
+    val stepIsBase: Boolean = false,
     /** AUTO fires all strips in a row with [gapSeconds] of darkness for moving the card. */
     val auto: Boolean = false,
     val gapSeconds: Int = 5,
 ) {
-    /** The strip that gets BASE, from 1. An even count has no middle: the one just after it. */
-    val baseStrip: Int get() = if (anchor == StripAnchor.CENTERED) count / 2 + 1 else 1
+    /** The strip next to STRIP 1 in BASE IS. An even count has no middle: the one just after it. */
+    val middleStrip: Int get() = count / 2 + 1
+
+    /** Seconds between two strips of a LINEAR test. */
+    fun stepSeconds(baseSeconds: Double): Double = if (stepIsBase) baseSeconds else linearStep
+
+    /** False when seconds are too far apart to go below BASE. Stops are never moved. */
+    fun middleFits(baseSeconds: Double): Boolean = !linear ||
+        ExposureTiming.reachesMinimum(baseSeconds - (middleStrip - 1) * stepSeconds(baseSeconds))
+
+    /** The strip that gets BASE, from 1. [anchor] stays stored while the middle does not fit. */
+    fun baseStrip(baseSeconds: Double): Int =
+        if (anchor == StripAnchor.CENTERED && middleFits(baseSeconds)) middleStrip else 1
 
     /** "½ STOP" or "2 s". */
-    val stepLabel: String
-        get() = if (linear) "${formatStep(linearStep)} s" else "${step.label} STOP"
+    fun stepLabel(baseSeconds: Double): String =
+        if (linear) "${formatStep(stepSeconds(baseSeconds))} s" else "${step.label} STOP"
 
     /** "5 STRIPS, +½ STOP". */
-    val summary: String get() = "$count STRIPS, +$stepLabel"
+    fun summary(baseSeconds: Double): String = "$count STRIPS, +${stepLabel(baseSeconds)}"
+
+    /** Reads the stored step. An install from before BASE keeps its seconds, a new one starts with BASE. */
+    fun withStoredStep(seconds: Double?, isBase: Boolean?): StripSetup = copy(
+        linearStep = seconds?.takeIf { it in MIN_LINEAR_STEP..MAX_LINEAR_STEP } ?: linearStep,
+        stepIsBase = isBase ?: (seconds == null),
+    )
 
     companion object {
         val COUNTS = 2..10
-        val LINEAR_STEPS = listOf(0.5, 1.0, 2.0, 5.0)
+        /** A CUMULATIVE strip is lit for one step, so a shorter one could never be fired. */
+        const val MIN_LINEAR_STEP = ExposureTiming.MIN_TARGET_SECONDS
+        const val MAX_LINEAR_STEP = 60.0
         val GAPS = listOf(3, 5, 7, 10, 15, 30)
 
-        /** "2" or "0.5". */
-        fun formatStep(seconds: Double): String = seconds.toString().removeSuffix(".0")
+        /** "2", "0.5" or "3.25". */
+        fun formatStep(seconds: Double): String = ExposureTiming.round2(seconds).toString().removeSuffix(".0")
     }
 }
 
@@ -77,18 +98,18 @@ data class StripTest(
 
     companion object {
         fun rows(baseSeconds: Double, setup: StripSetup): List<StripRow> {
-            val first = 1 - setup.baseStrip
+            val first = 1 - setup.baseStrip(baseSeconds)
             val places = List(setup.count) { first + it }
             val targets = places.map {
                 if (setup.linear) {
-                    baseSeconds + it * setup.linearStep
+                    baseSeconds + it * setup.stepSeconds(baseSeconds)
                 } else {
                     FStop.exposureSeconds(baseSeconds, it * setup.step.units)
                 }
             }
             return places.indices.map { i ->
                 val covered = if (setup.mode == StripMode.CUMULATIVE && i > 0) targets[i - 1] else 0.0
-                StripRow(label(places[i], setup), targets[i], targets[i] - covered)
+                StripRow(label(places[i], baseSeconds, setup), targets[i], targets[i] - covered)
             }
         }
 
@@ -96,11 +117,11 @@ data class StripTest(
         fun longest(baseSeconds: Double, setup: StripSetup): Double =
             rows(baseSeconds, setup).maxOf { it.targetSeconds }
 
-        private fun label(place: Int, setup: StripSetup): String {
+        private fun label(place: Int, baseSeconds: Double, setup: StripSetup): String {
             if (!setup.linear) return FStop.formatOffset(place * setup.step.units)
             if (place == 0) return "0"
             val sign = if (place > 0) "+" else "−"
-            return "$sign${StripSetup.formatStep(abs(place) * setup.linearStep)} s"
+            return "$sign${StripSetup.formatStep(abs(place) * setup.stepSeconds(baseSeconds))} s"
         }
 
         /** Why the test cannot be fired, or null. Checked before strip 1 wastes any paper. */

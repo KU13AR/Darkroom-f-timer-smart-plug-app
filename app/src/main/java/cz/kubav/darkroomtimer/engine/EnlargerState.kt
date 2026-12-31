@@ -2,7 +2,7 @@ package cz.kubav.darkroomtimer.engine
 
 import cz.kubav.darkroomtimer.plug.DeviceInfo
 
-enum class PlugLink { CONNECTING, OK, OFFLINE, AUTH_ERROR, BAD_GEN1, AUTO_TIMER_ON }
+enum class PlugLink { CONNECTING, OK, OFFLINE, AUTH_ERROR, BAD_GEN1, NO_RELAY, AUTO_TIMER_ON }
 
 /** Every state the enlarger can be in. Times are on the controller's monotonic clock. */
 sealed interface Phase {
@@ -59,6 +59,7 @@ data class EnlargerState(
             PlugLink.OFFLINE -> "PLUG OFFLINE"
             PlugLink.AUTH_ERROR -> "AUTH ERROR"
             PlugLink.BAD_GEN1 -> "BAD GEN1"
+            PlugLink.NO_RELAY -> "NO RELAY"
             PlugLink.AUTO_TIMER_ON -> "AUTO TIMER ON"
         }
 

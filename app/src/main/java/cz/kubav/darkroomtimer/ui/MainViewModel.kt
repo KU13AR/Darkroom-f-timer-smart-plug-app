@@ -29,7 +29,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
-enum class Overlay { NONE, SETTINGS, BASE, TIME_KEYPAD, STRIP_SETUP, LEAVE_TEST, DEV_TIME, DEV_KEYPAD }
+enum class Overlay { NONE, SETTINGS, BASE, TIME_KEYPAD, STRIP_SETUP, STRIP_STEP, LEAVE_TEST, DEV_TIME, DEV_KEYPAD }
 
 sealed interface PlugSearch {
     data object Running : PlugSearch
@@ -59,6 +59,10 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     private var startLockedUntil = 0L
 
     init {
+        // The process can outlive a closed app. Work in progress stays on screen.
+        val working = enlarger.state.value.stoppable || strips.test.value?.running == true ||
+            devTimer.state.value.running
+        if (!working) container.update { it.copy(tab = Tab.FOCUS) }
         viewModelScope.launch {
             var failed = false
             enlarger.state.collect {
@@ -262,6 +266,12 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
 
     fun editStrip(change: (StripSetup) -> StripSetup) = edit { it.copy(strip = change(it.strip)) }
 
+    /** From the keypad; the value is already range checked. */
+    fun setStripStep(seconds: Double) {
+        editStrip { it.copy(linearStep = seconds, stepIsBase = false) }
+        close()
+    }
+
     /** Results can be picked once no more strips will be fired. Tapping again unpicks. */
     fun pickStrip(index: Int) {
         val test = stripTest.value ?: return
@@ -341,7 +351,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         val allowed = when (overlay) {
             Overlay.DEV_TIME, Overlay.DEV_KEYPAD -> !dev.value.running
             Overlay.SETTINGS -> gapEndsAtMs.value == null && phase == Phase.Idle || settings.value?.tab == Tab.FOCUS
-            Overlay.BASE, Overlay.STRIP_SETUP -> editable && stripTest.value == null
+            Overlay.BASE, Overlay.STRIP_SETUP, Overlay.STRIP_STEP -> editable && stripTest.value == null
             else -> editable
         }
         if (!allowed) return
@@ -355,6 +365,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         if (overlay != Overlay.NONE) lockStart()
         val back = when {
             overlay == Overlay.DEV_KEYPAD -> Overlay.DEV_TIME
+            overlay == Overlay.STRIP_STEP -> Overlay.STRIP_SETUP
             overlay == Overlay.TIME_KEYPAD && settings.value?.tab == Tab.TEST_STRIP -> Overlay.BASE
             else -> Overlay.NONE
         }

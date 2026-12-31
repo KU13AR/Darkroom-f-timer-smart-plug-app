@@ -17,7 +17,7 @@ class DiagnosticsTest {
         )
         assertEquals(
             """
-            Darkroom Timer 0.2.0
+            RedStop 0.2.0
             Phone: Google Pixel 10 Pro
             Android: 17 (API 37)
             Plug model: S3PL-00112EU

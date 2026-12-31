@@ -55,8 +55,8 @@ class TestStripTest {
                 val setup = default.copy(count = count, linear = linear, linearStep = 1.0, anchor = anchor)
                 val rows = StripTest.rows(10.0, setup)
                 assertEquals(count, rows.size)
-                assertEquals(10.0, rows[setup.baseStrip - 1].targetSeconds, 1e-9)
-                assertEquals("0", rows[setup.baseStrip - 1].label)
+                assertEquals(10.0, rows[setup.baseStrip(10.0) - 1].targetSeconds, 1e-9)
+                assertEquals("0", rows[setup.baseStrip(10.0) - 1].label)
                 assertEquals(rows.last().targetSeconds, StripTest.longest(10.0, setup), 1e-9)
                 // CUMULATIVE adds up to the longest strip, SEPARATE gives every strip its own time.
                 assertEquals(rows.last().targetSeconds, rows.sumOf { it.firingSeconds }, 1e-9)
@@ -65,7 +65,7 @@ class TestStripTest {
                 assertNull(StripTest.problem(10.0, setup, 0))
             }
         }
-        assertEquals(1, default.copy(count = 2).baseStrip - 1)
+        assertEquals(1, default.copy(count = 2).baseStrip(10.0) - 1)
         val ten = StripTest.rows(10.0, default.copy(count = 10))
         assertEquals(listOf("−2½", "−2", "−1½", "−1", "−½", "0", "+½", "+1", "+1½", "+2"), ten.map { it.label })
         assertEquals("1.8", ExposureTiming.formatSeconds(ten.first().targetSeconds))
@@ -77,9 +77,7 @@ class TestStripTest {
     @Test
     fun tenStripsBeyondTheLimitsAreRefused() {
         val ten = default.copy(count = 10)
-        assertEquals(
-            "STRIP 1: TOO SHORT · MIN 0.30 s", StripTest.problem(10.0, ten.copy(linear = true, linearStep = 2.0), 0),
-        )
+        assertEquals("STRIP 1: TOO SHORT · MIN 0.30 s", StripTest.problem(1.0, ten, 0))
         val stops = ten.copy(step = StopStep.FULL, anchor = StripAnchor.UPWARD)
         assertEquals("STRIP 8: TOO LONG · MAX 900.0 s", StripTest.problem(10.0, stops, 0))
         assertEquals(5120.0, StripTest.longest(10.0, stops), 1e-6)
@@ -94,7 +92,7 @@ class TestStripTest {
     @Test
     fun halfStopsFromTwoSecondsInBothModes() {
         val upward = StripSetup(anchor = StripAnchor.UPWARD)
-        assertEquals("5 STRIPS, +½ STOP", upward.summary)
+        assertEquals("5 STRIPS, +½ STOP", upward.summary(2.0))
         val cumulative = StripTest.rows(2.0, upward)
         assertEquals(listOf("2.0", "2.8", "4.0", "5.7", "8.0"), shown(cumulative.map { it.targetSeconds }))
         assertEquals(8.0, cumulative.sumOf { it.firingSeconds }, 1e-9)
@@ -105,7 +103,7 @@ class TestStripTest {
     @Test
     fun linearStepsInBothModes() {
         val linear = StripSetup(anchor = StripAnchor.UPWARD, linear = true)
-        assertEquals("5 STRIPS, +2 s", linear.summary)
+        assertEquals("5 STRIPS, +2 s", linear.summary(4.0))
         assertEquals(listOf(4.0, 2.0, 2.0, 2.0, 2.0), StripTest.rows(4.0, linear).map { it.firingSeconds })
         assertEquals(
             listOf(4.0, 6.0, 8.0, 10.0, 12.0),
@@ -122,15 +120,101 @@ class TestStripTest {
         assertEquals(listOf(6.0, 2.0, 2.0, 2.0, 2.0), rows.map { it.firingSeconds })
         val fine = linear.copy(linearStep = 0.5, anchor = StripAnchor.UPWARD)
         assertEquals("+0.5 s", StripTest.rows(10.0, fine)[1].label)
-        assertEquals("5 s apart", "5 s", linear.copy(linearStep = 5.0).stepLabel)
-        assertEquals("½ STOP", default.stepLabel)
+        assertEquals("5 s apart", "5 s", linear.copy(linearStep = 5.0).stepLabel(10.0))
+        assertEquals("½ STOP", default.stepLabel(10.0))
     }
 
     @Test
-    fun linearStripsBelowZeroAreRefused() {
+    fun linearStripsBelowZeroStartAtBaseInstead() {
         val linear = default.copy(linear = true, linearStep = 2.0)
-        assertEquals("STRIP 1: TOO SHORT · MIN 0.30 s", StripTest.problem(4.0, linear, 0))
-        assertNull(StripTest.problem(4.0, linear.copy(anchor = StripAnchor.UPWARD), 0))
+        assertEquals(listOf(4.0, 6.0, 8.0, 10.0, 12.0), StripTest.rows(4.0, linear).map { it.targetSeconds })
+        assertNull(StripTest.problem(4.0, linear, 0))
+    }
+
+    @Test
+    fun stepBaseRepeatsTheSameExposure() {
+        val setup = StripSetup(linear = true, stepIsBase = true)
+        for (base in listOf(3.0, 4.0)) {
+            val totals = List(5) { base * (it + 1) }
+            val cumulative = StripTest.rows(base, setup)
+            assertEquals(List(5) { base }, cumulative.map { it.firingSeconds })
+            assertEquals(totals, cumulative.map { it.targetSeconds })
+            val separate = StripTest.rows(base, setup.copy(mode = StripMode.SEPARATE))
+            assertEquals(totals, separate.map { it.firingSeconds })
+            assertEquals(totals, separate.map { it.targetSeconds })
+            assertNull(StripTest.problem(base, setup, 0))
+        }
+    }
+
+    @Test
+    fun stepBaseFollowsTheBase() {
+        val setup = StripSetup(linear = true, stepIsBase = true, linearStep = 7.0)
+        assertEquals("5 STRIPS, +3 s", setup.summary(3.0))
+        assertEquals("5 STRIPS, +4.5 s", setup.summary(4.5))
+        assertEquals(15.0, StripTest.longest(3.0, setup), 1e-9)
+        assertEquals(22.5, StripTest.longest(4.5, setup), 1e-9)
+        // Stops ignore it.
+        val stops = setup.copy(linear = false)
+        assertEquals(StripTest.rows(3.0, default), StripTest.rows(3.0, stops))
+        assertEquals("5 STRIPS, +½ STOP", stops.summary(3.0))
+    }
+
+    @Test
+    fun customStepFromTheKeypad() {
+        val setup = StripSetup(linear = true, linearStep = 4.0, anchor = StripAnchor.UPWARD)
+        assertEquals("4 s", setup.stepLabel(3.0))
+        assertEquals(listOf(3.0, 7.0, 11.0, 15.0, 19.0), StripTest.rows(3.0, setup).map { it.targetSeconds })
+        assertEquals(listOf(3.0, 4.0, 4.0, 4.0, 4.0), StripTest.rows(3.0, setup).map { it.firingSeconds })
+        val fine = setup.copy(linearStep = 0.3)
+        assertEquals(listOf("0", "+0.3 s", "+0.6 s", "+0.9 s", "+1.2 s"), StripTest.rows(3.0, fine).map { it.label })
+        assertNull(StripTest.problem(3.0, fine, 0))
+    }
+
+    @Test
+    fun middleStripWhileTheTimesAllowIt() {
+        val setup = StripSetup(linear = true, linearStep = 2.0)
+        assertTrue(setup.middleFits(10.0))
+        assertEquals(3, setup.baseStrip(10.0))
+        assertEquals(listOf(6.0, 8.0, 10.0, 12.0, 14.0), StripTest.rows(10.0, setup).map { it.targetSeconds })
+        // Exactly the minimum of 0.3 s still fits.
+        assertTrue(setup.middleFits(4.3))
+        assertFalse(setup.middleFits(4.29))
+        assertTrue(StripSetup(count = 3, linear = true, linearStep = 0.3).middleFits(0.6))
+        for (count in StripSetup.COUNTS) {
+            assertFalse(setup.copy(count = count, stepIsBase = true).middleFits(600.0))
+            assertTrue(setup.copy(count = count, linear = false).middleFits(0.3))
+        }
+    }
+
+    @Test
+    fun middleStripComesBackWhenItFitsAgain() {
+        val setup = StripSetup(linear = true, linearStep = 2.0)
+        assertFalse(setup.middleFits(3.0))
+        assertEquals(1, setup.baseStrip(3.0))
+        assertEquals(listOf(3.0, 5.0, 7.0, 9.0, 11.0), StripTest.rows(3.0, setup).map { it.targetSeconds })
+        assertEquals("after a longer base", 3, setup.baseStrip(10.0))
+        assertEquals("after a shorter step", 3, setup.copy(linearStep = 1.0).baseStrip(3.0))
+        assertEquals("after fewer strips", 2, setup.copy(count = 3).baseStrip(3.0))
+        assertEquals("after step BASE", 3, setup.copy(stepIsBase = true).copy(stepIsBase = false).baseStrip(10.0))
+        val upward = setup.copy(anchor = StripAnchor.UPWARD)
+        assertEquals("STRIP 1 stays chosen", 1, upward.baseStrip(10.0))
+    }
+
+    @Test
+    fun storedStepsSurviveTheUpdate() {
+        val fresh = StripSetup().withStoredStep(null, null)
+        assertTrue(fresh.stepIsBase)
+        val old = StripSetup().withStoredStep(5.0, null)
+        assertFalse(old.stepIsBase)
+        assertEquals(5.0, old.linearStep, 0.0)
+        assertEquals(12.5, StripSetup().withStoredStep(12.5, false).linearStep, 0.0)
+        assertTrue(StripSetup().withStoredStep(4.0, true).stepIsBase)
+        assertEquals(2.0, StripSetup().withStoredStep(-1.0, false).linearStep, 0.0)
+        // A test saved by an older version has no word about BASE.
+        val saved = """{"baseSeconds":10.0,"setup":{"linear":true},"fired":5}"""
+        assertEquals(14.0, StripTest.decode(saved)!!.rows.last().targetSeconds, 0.0)
+        val base = StripTest(3.0, StripSetup(linear = true, stepIsBase = true), fired = 5)
+        assertEquals(base, StripTest.decode(base.encode()))
     }
 
     @Test

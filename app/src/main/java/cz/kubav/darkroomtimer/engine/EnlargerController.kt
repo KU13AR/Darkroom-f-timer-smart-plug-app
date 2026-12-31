@@ -134,7 +134,13 @@ class EnlargerController(
         val info = client.deviceInfo()
         if (info.gen < 2) return refuse(PlugLink.BAD_GEN1)
         if (info.authEnabled) return refuse(PlugLink.AUTH_ERROR)
-        val config = client.config()
+        val config = try {
+            client.config()
+        } catch (e: PlugException) {
+            if (e.error != PlugError.UNSUPPORTED) throw e
+            // A Shelly that only measures, such as Plug PM, has no Switch at all.
+            return refuse(PlugLink.NO_RELAY)
+        }
         val output = client.status().output
         if (config.autoOn || config.autoOff) {
             applyIdleStatus(output)

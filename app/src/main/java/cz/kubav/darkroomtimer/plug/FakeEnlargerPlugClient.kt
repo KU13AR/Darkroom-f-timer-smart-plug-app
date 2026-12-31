@@ -16,6 +16,7 @@ class FakeEnlargerPlugClient(
     var ignoreToggleAfter = false
     var gen = 3
     var authEnabled = false
+    var hasRelay = true
     var autoOn = false
     var autoOff = false
     var initialState = "restore_last"
@@ -94,6 +95,7 @@ class FakeEnlargerPlugClient(
 
     override suspend fun config(): SwitchConfig {
         travel()
+        if (!hasRelay) throw PlugException(PlugError.UNSUPPORTED, "simulated meter")
         return SwitchConfig(autoOn, autoOff, initialState)
     }
 

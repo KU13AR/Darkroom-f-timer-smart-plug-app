@@ -1,9 +1,9 @@
-# Darkroom Timer
+# RedStop - f-stop darkroom timer
 
 An offline f-stop enlarger timer for Android. It switches the enlarger through a Shelly Gen2+ smart plug over local
-Wi-Fi: no cloud, no account, no ads. The whole app is pure red on black.
+Wi-Fi: no internet, no cloud, no account, no ads. The whole app is pure red on black.
 
-**Beta (0.3.1).** Try it with SIMULATED PLUG first, and check your own plug without paper before you rely on it.
+**Beta (0.4.0).** Try it with SIMULATED PLUG first, and check your own plug without paper before you rely on it.
 
 **[User guide with screenshots](docs/GUIDE.md)**: setup, step-by-step procedures, all settings and messages.
 
@@ -18,6 +18,7 @@ Wi-Fi: no cloud, no account, no ads. The whole app is pure red on black.
 - **PRINT:** times from 0.3 to 900 s, in seconds or in stops (1, ½, ⅓, ¼, ⅛), with an offset of up to ±5 stops from the
   base time.
 - **TEST:** strips in stops or in seconds, 2 to 10 of them, cumulative or separate. The app says which strip to cover.
+  - In seconds the step can equal the base time: every START then gives the same exposure, like a classic timer.
   - MANUAL waits for START before every strip. AUTO runs all of them, with a dark pause of 3 to 30 s for moving the card.
   - Tap the best strip to use its time in PRINT. The results stay stored until the next test.
 - Optional count-in, metronome and beeps, and a correction for the delay of the relay.
@@ -42,14 +43,27 @@ Wi-Fi: no cloud, no account, no ads. The whole app is pure red on black.
 
 Planned: dodge and burn, split-grade.
 
+## Download
+
+| Version | Date | APK | Changes |
+|---|---|---|---|
+| **0.4.0-beta** | 2026-12-31 | [RedStop-0.4.0-beta.apk](https://github.com/KU13AR/RedStop/releases/download/v0.4.0-beta/RedStop-0.4.0-beta.apk) | [What is new](CHANGELOG.md#040-beta-2026-12-31) |
+
+All versions are in [Releases](https://github.com/KU13AR/RedStop/releases). How to install the file:
+[guide, chapter 1](docs/GUIDE.md#1-what-you-need).
+
 ## Requirements
 
-- Android 8.0 or newer.
-- A Shelly plug of the second generation or newer, without a password. The app is made for the Shelly Plug M Gen3.
+- **Phone:** Android 8.0 or newer, used upright. Tested on a Pixel 10 Pro with Android 17.
+- **Plug:** a Shelly smart plug of the second generation or newer, **with a relay**. Tested on the Shelly Plug M Gen3.
+  Plug S Gen3, Outdoor Plug S Gen3, AZ Plug and Plus Plug S should work too. The Plug PM Gen3 has no relay and does not work.
+  See [all models](docs/GUIDE.md#supported-plugs).
+- **Connection:** Wi-Fi only, not Bluetooth. The phone and the plug are on the same Wi-Fi, which needs no internet, or the
+  phone connects straight to the Wi-Fi of the plug, without any router. See [both ways](docs/GUIDE.md#3-connect-the-plug).
 
-## Build and install
+## Build it yourself
 
-There is no download yet. You need the Android SDK and JDK 17 or newer; Android Studio includes both.
+You need the Android SDK and JDK 17 or newer; Android Studio includes both.
 
 ```
 gradlew assembleDebug testDebugUnitTest lintDebug
@@ -68,7 +82,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 ## Reporting a problem
 
-Copy the text from SETTINGS > DIAGNOSTICS and open an [issue](https://github.com/KU13AR/Darkroom-f-timer-smart-plug-app/issues).
+Copy the text from SETTINGS > DIAGNOSTICS and open an [issue](https://github.com/KU13AR/RedStop/issues).
 It contains versions, phone and plug details and the last STOP FAILED events, but no address and no Wi-Fi name.
 
 ## License

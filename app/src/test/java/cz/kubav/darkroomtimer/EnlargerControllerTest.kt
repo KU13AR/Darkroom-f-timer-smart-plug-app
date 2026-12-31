@@ -296,6 +296,12 @@ class EnlargerControllerTest {
             connect()
             assertEquals("AUTH ERROR", state.leftStatus)
         }
+        rig(connect = false) {
+            plug.hasRelay = false
+            connect()
+            assertEquals("NO RELAY", state.leftStatus)
+            assertEquals(null, state.output)
+        }
     }
 
     @Test

@@ -1,6 +1,6 @@
-# Darkroom Timer: user guide
+# RedStop: user guide
 
-For version 0.3.1-beta. The screenshots come from this version, running against a simulated plug, so the plug name and
+For version 0.4.0-beta. The screenshots show the app running against a simulated plug, so the plug name and
 address in them are only examples.
 
 **Contents**
@@ -22,13 +22,39 @@ address in them are only examples.
 
 ## 1. What you need
 
-- An Android phone with Android 8.0 or newer.
-- A Shelly plug of the second generation or newer. The app is made for the Shelly Plug M Gen3.
+- An Android phone with Android 8.0 or newer, used upright. The app was tested on a Pixel 10 Pro with Android 17.
+- A Shelly smart plug of the second generation or newer, with a relay. See [Supported plugs](#supported-plugs).
 - An enlarger with a lamp that may be switched at the mains. If yours has a transformer or its own electronics, check
   its manual and the load limit of the plug first.
-- Wi-Fi that both the phone and the plug can reach. It does not need internet access.
+- Wi-Fi that both the phone and the plug can reach. It does not need internet access, and it can be the Wi-Fi of the plug
+  itself. The app does not use Bluetooth, although the plug has it.
 
-The app has no download yet; the [README](../README.md#build-and-install) says how to build and install it.
+### Supported plugs
+
+Only the Plug M Gen3 was really tested. The other models have the same functions according to the documentation of Shelly
+(December 2026). Do the [checks without paper](#4-check-your-plug-before-using-paper) with every plug.
+
+| Model | Works | Highest load | Red LED set by the app |
+|---|---|---|---|
+| **Plug M Gen3** | **Tested** | 13 A, 3000 W | Yes |
+| Plug S Gen3 | Should work | 12 A, 2500 W | Yes |
+| Outdoor Plug S Gen3 | Should work | 12 A, 2500 W | Yes |
+| AZ Plug | Should work | 12 A, 2500 W | Yes |
+| Plus Plug S | Should work | 12 A | Yes |
+| Plug US Gen4 | Should work | See its manual | Yes |
+| Plus Plug UK, Plus Plug IT, Plus Plug US, Plug CN Gen3 | Should work | See its manual | No: cover the light of the plug |
+| Power Strip Gen4 | Not recommended | See its manual | No. The app would switch only the first socket |
+| **Plug PM Gen3** | **No** | | It has no relay. It only measures and cannot switch |
+| First generation, such as Plug and Plug S | **No** | | It speaks another language |
+
+The load is for resistive lamps, such as ordinary bulbs. Shelly changes its products, so check the label of your plug.
+
+### Install the app
+
+1. On the phone open the [download section](../README.md#download) and download the APK.
+2. Open the downloaded file. Android asks once to allow installing apps from your browser or file manager; allow it. Google
+   Play Protect may also warn that it does not know the app.
+3. To update, install the new APK over the old one. Your settings stay.
 
 ## 2. First start
 
@@ -38,8 +64,8 @@ Do this in normal light, with no paper open.
    prevent it, and it can come back after a reinstall or after the app data is cleared.
 2. To get to know the app without a plug, tap SETTINGS and turn on SIMULATED PLUG near the bottom. The top row then shows
    a boxed SIMULATED, and nothing real is switched. Turn it off again before you connect your plug.
-3. In the phone's own settings, allow the app to run without battery restrictions. On Xiaomi phones: Settings > Apps >
-   Darkroom Timer > Battery saver > No restrictions.
+3. In the phone's own settings, allow the app to run without battery restrictions. The setting is usually
+   under Apps > RedStop > Battery.
 
 ## 3. Connect the plug
 
@@ -48,15 +74,38 @@ Do this in normal light, with no paper open.
 | <img src="images/plug-offline.png" width="230" alt="PRINT screen with the PLUG OFFLINE banner"> | <img src="images/find-plug.png" width="230" alt="FIND PLUG showing one plug and the USE button"> | <img src="images/settings-plug.png" width="230" alt="SETTINGS with the plug section, PLUG OK"> |
 | No plug yet | The plug was found | Connected |
 
-1. Set the plug up on your Wi-Fi with the Shelly app, or connect the phone to the plug's own Wi-Fi.
-2. Make sure the plug has no password. The app cannot log in yet.
-3. Connect the phone to the same Wi-Fi. If Android warns that it has no internet, stay connected.
-4. In the app tap PLUG SETUP, or SETTINGS at the top.
-5. Tap FIND PLUG, wait a few seconds and tap USE under your plug. The search only reads; it never switches anything.
+The app controls the plug only over local Wi-Fi. Choose one of two ways:
+
+- **A. Your own Wi-Fi.** Set the plug up with the Shelly app and connect the phone to the same Wi-Fi. The Wi-Fi does not need
+  internet access.
+- **B. The Wi-Fi of the plug,** without a router and without internet. The phone connects straight to the plug; read
+  [below](#the-wi-fi-of-the-plug) first.
+
+Then:
+
+1. Connect the phone to the chosen Wi-Fi. If Android warns that it has no internet, stay connected. Mobile data may stay on:
+   the app always uses Wi-Fi.
+2. Make sure that the plug itself does not ask for a password (authentication on its web page). The app cannot log in yet.
+   A password of the Wi-Fi is fine.
+3. In the app tap PLUG SETUP, or SETTINGS at the top.
+4. Tap FIND PLUG, wait a few seconds and tap USE under your plug. The search only reads; it never switches anything.
    If nothing is found, tap SEARCH AGAIN.
-6. You can also type the address yourself under PLUG IP. On the plug's own Wi-Fi it is `192.168.33.1`. Only private
+5. You can also type the address yourself under PLUG IP. On the plug's own Wi-Fi it is `192.168.33.1`. Only private
    addresses are accepted.
-7. The top row must now show **PLUG OK**. If it shows something else, see [Messages](#14-messages-and-problems).
+6. The top row must now show **PLUG OK**. If it shows something else, see [Messages](#14-messages-and-problems).
+
+### The Wi-Fi of the plug
+
+> **Shelly switches the open Wi-Fi of the plug off by itself after 15 minutes.** If that happens while you work, STOP no longer
+> reaches the plug. A running exposure still ends in time, because the plug ends it, but the FOCUS light would stay on.
+
+1. Connect the phone to the Wi-Fi of the plug. Its name starts with Shelly. A new plug opens it when first plugged in;
+   otherwise see the manual of the plug.
+2. Open `http://192.168.33.1` in the browser of the phone. In the settings find the access point, keep it enabled and give
+   it a password. Without one, anybody near you can switch the plug.
+3. Connect again with the password and continue with the steps above. The address is `192.168.33.1`.
+4. **Test it before real work:** leave the app open for at least 20 minutes. PLUG OK must stay and FOCUS must still switch
+   the lamp. This way of connecting was not tested with a real plug yet. If the Wi-Fi of the plug disappears, use way A.
 
 Leave STAY OFF AFTER POWER LOSS on. The plug then stays dark when the power comes back, instead of lighting the enlarger
 over open paper. The plug keeps this setting even if you later turn it off in the app.
@@ -101,7 +150,7 @@ Panchromatic materials must not see the screen at all.
 
 - **Top row:** on the left the connection to the plug, on the right the state of the enlarger as the plug reported it.
   SETTINGS is in the middle and is locked during an exposure.
-- **Tabs:** FOCUS, TEST, PRINT and DEV.
+- **Tabs:** FOCUS, TEST, PRINT and DEV. The app opens on FOCUS, unless an exposure, a test or DEV is still running.
 - **The large button at the bottom** starts and stops. START has a thin outline and shows its time. STOP has a thick
   outline and a square, and reacts as soon as you touch it.
 - **Filled** means selected. **Dark red** means not available now.
@@ -129,8 +178,10 @@ or SETTINGS, lock the phone or leave the app.
 |---|---|
 | <img src="images/test-ready.png" width="230" alt="TEST ready to start, table of five strips"> | <img src="images/test-base.png" width="230" alt="BASE TIME panel in F-STOP mode"> |
 | Ready to start | The BASE panel |
-| <img src="images/test-setup.png" width="230" alt="TEST STRIP SETUP with the slider"> | <img src="images/test-setup-auto.png" width="230" alt="TEST STRIP SETUP with AUTO and the dark pause"> |
+| <img src="images/test-setup.png" width="230" alt="Strip setup in F-STOP with the slider"> | <img src="images/test-setup-auto.png" width="230" alt="Strip setup with AUTO and the dark pause"> |
 | Number of strips and step | AUTO and the dark pause |
+| <img src="images/test-setup-linear.png" width="230" alt="Strip setup in LINEAR, the step is BASE"> | |
+| LINEAR: the step is BASE | |
 
 1. Open TEST. The two boxes with a triangle open the settings.
 2. Tap **BASE** and set the time you expect to be about right. Here you also choose the kind of steps:
@@ -141,11 +192,18 @@ or SETTINGS, lock the phone or leave the app.
 | Setting | Choices | Meaning |
 |---|---|---|
 | STRIPS | 2 to 10 | Drag the slider or tap it. LONGEST is the total time of the longest strip |
-| STEP BETWEEN STRIPS | 1, ½, ⅓, ¼, ⅛ stop, or 0.5, 1, 2, 5 s | Start with ½ stop; use smaller steps for a second, finer test |
-| BASE IS | THE MIDDLE STRIP, or STRIP 1 | Where your BASE time lies. With an even number of strips the button names the strip, for example STRIP 6 of 10 |
+| STEP BETWEEN STRIPS | F-STOP: 1, ½, ⅓, ¼, ⅛ stop. LINEAR: BASE, 1 s, 2 s or SET | Start with ½ stop; use smaller steps for a second, finer test. For seconds see below |
+| BASE IS | STRIP 1, or THE MIDDLE STRIP | Where your BASE time lies. With an even number of strips the button names the strip, for example STRIP 6 of 10 |
 | EXPOSURES | CUMULATIVE or SEPARATE | See below |
 | STARTING THE STRIPS | MANUAL or AUTO | See below |
 | DARK PAUSE | 3, 5, 7, 10, 15 or 30 s | Only for AUTO: the time you have to move the card |
+
+**Steps in LINEAR.** With **BASE** the step always equals the base time and follows it when you change it. In CUMULATIVE
+every START then gives the same exposure, like a classic darkroom timer: BASE 3 s and five strips make 3, 6, 9, 12 and
+15 s. **SET** opens the keypad for any step from 0.3 to 60 s; the button then shows the value, and another tap changes it.
+
+In LINEAR the middle strip can be chosen only while the shortest strip gets at least 0.3 s, so never with the step BASE.
+Otherwise BASE goes to STRIP 1. Your choice comes back as soon as the times allow it.
 
 **CUMULATIVE** starts with the whole paper open. After every exposure you cover one more strip, so the exposures add up. It
 is quick, and the card moves in one direction only.
@@ -155,7 +213,7 @@ it will in the final print, so it is better for short times. In CUMULATIVE the l
 print made in one exposure can come out slightly darker than the strip.
 
 If the times do not work out, for example when a strip would be shorter than 0.3 s, the screen says so and the test does
-not start. Use a smaller step or a longer BASE, or set BASE IS to STRIP 1.
+not start. Change the step or BASE, use fewer strips, or in F-STOP set BASE IS to STRIP 1.
 
 ### Expose by hand (MANUAL)
 
@@ -291,6 +349,7 @@ short. It is added to every single exposure, also to every strip of a test.
 | PLUG OFFLINE | The plug does not answer | Check the Wi-Fi of the phone and the power of the plug, then PLUG SETUP > FIND PLUG |
 | AUTH ERROR | The plug has a password | Remove the password in the Shelly app or on the web page of the plug |
 | BAD GEN1 | A first-generation plug | It is not supported |
+| NO RELAY | The device cannot switch, for example Plug PM | Use a plug with a relay, see [Supported plugs](#supported-plugs) |
 | AUTO TIMER ON | The plug has a timer of its own, which would spoil exposures | Tap DISABLE AUTO TIMERS |
 | VERIFY PLUG | The app cannot confirm the state of the lamp right now | Look at the lamp and wait for the plug to answer |
 | ENLARGER ON | The lamp is on although nothing is running | Tap SWITCH OFF |
@@ -316,5 +375,5 @@ The plug has not confirmed that it switched off, so the lamp may still be on.
 1. Go to SETTINGS > ABOUT > DIAGNOSTICS and tap COPY. A red panel shows what will be copied: versions, phone and plug
    details, and the last STOP FAILED events. It contains no address and no Wi-Fi name.
 2. Tap COPY again. From Android 13 on this can show a **bright system panel**, so do it away from open paper.
-3. Open an issue at https://github.com/KU13AR/Darkroom-f-timer-smart-plug-app/issues, paste the text and describe what you
+3. Open an issue at https://github.com/KU13AR/RedStop/issues, paste the text and describe what you
    did and what happened.

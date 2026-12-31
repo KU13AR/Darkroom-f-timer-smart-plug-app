@@ -4,6 +4,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.os.Build
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -26,9 +28,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import cz.kubav.darkroomtimer.R
 import cz.kubav.darkroomtimer.core.ExposureTiming
 import cz.kubav.darkroomtimer.core.PrivateIpv4
 import cz.kubav.darkroomtimer.engine.EnlargerState
@@ -46,7 +50,7 @@ import kotlin.math.roundToInt
 
 private enum class Editor { NONE, IP, FOCUS_TIMEOUT, RELAY_OFFSET }
 
-private const val CONTACT = "github.com/KU13AR/Darkroom-f-timer-smart-plug-app"
+private const val CONTACT = "github.com/KU13AR/RedStop"
 private val BRIGHTNESS_LEVELS = listOf(1, 2, 3, 5, 7, 10, 15, 20, 30, 40, 50, 60, 70, 80, 90, 100)
 private val FOCUS_TIMEOUTS = listOf(60, 120, 180, 300, 420, 600)
 
@@ -114,6 +118,21 @@ fun SettingsScreen(model: MainViewModel, settings: AppSettings, plug: EnlargerSt
                 }
 
                 Section("ABOUT")
+                Spacer(Modifier.height(16.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    // The canvas is 108 wide and its circle 50.4: this makes the circle 48 dp.
+                    Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                        Image(
+                            painterResource(R.drawable.ic_launcher_foreground), null,
+                            Modifier.requiredSize(103.dp),
+                        )
+                    }
+                    Spacer(Modifier.width(16.dp))
+                    Column {
+                        Label("RedStop", 26.dp)
+                        Label("f-stop timer", 16.dp, color = Darkroom.Dim)
+                    }
+                }
                 SettingRow("VERSION") { Label(model.appVersion ?: "UNKNOWN", 18.dp) }
                 Label("Made for the darkroom community by KU13AR.", 15.dp, maxLines = 2)
                 Spacer(Modifier.height(8.dp))

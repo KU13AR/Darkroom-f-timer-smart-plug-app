@@ -23,9 +23,11 @@ object ExposureTiming {
     /** Highest time that can be entered; f-stop mode keeps room for the offset. */
     fun maxBase(linear: Boolean): Double = if (linear) MAX_TARGET_SECONDS else MAX_BASE_SECONDS
 
+    fun reachesMinimum(seconds: Double): Boolean = seconds >= MIN_TARGET_SECONDS - EPSILON
+
     /** Applies the relay offset once. Call exactly once per lamp firing. */
     fun plan(targetSeconds: Double, relayOffsetMs: Int): Plan {
-        if (!targetSeconds.isFinite() || targetSeconds < MIN_TARGET_SECONDS - EPSILON) {
+        if (!targetSeconds.isFinite() || !reachesMinimum(targetSeconds)) {
             return Plan.Blocked("TOO SHORT · MIN ${formatSeconds(MIN_TARGET_SECONDS)} s")
         }
         if (targetSeconds > MAX_TARGET_SECONDS + EPSILON) {

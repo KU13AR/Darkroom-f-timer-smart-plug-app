@@ -1,10 +1,10 @@
-# Darkroom Timer
+# RedStop (until 0.3.1 "Darkroom Timer")
 
 Offline f-stop enlarger timer (Kotlin, Jetpack Compose) controlling a Shelly Gen2+ plug over local Wi-Fi.
-Package `cz.kubav.darkroomtimer`. Target phone: dedicated Xiaomi Mi 9.
+Package `cz.kubav.darkroomtimer`: never rename it, nor the settings keys. Public repository: https://github.com/KU13AR/RedStop (renamed by the user on 2026-12-31). Target: any phone with Android 8.0 or newer; tested by the user on a Pixel 10 Pro with Android 17. Name no untested phone in the docs.
 
 ## Hard rules
-- Colors: only `#000000`, `#FF0000`, `#C00000` (secondary text, outlines), `#800000` (disabled), `#550000` (never text: pressed, thin lines, DEV dial). Filled = red with black text, only for selected options, TURN OFF, FIND PLUG while unreachable and the emergency OFF; large actions are outlined (`ActionButton`). No ripple, elevation, gradients, dynamic color or overscroll. Material is deliberately not a dependency.
+- Colors: only `#000000`, `#FF0000`, `#C00000` (secondary text, outlines), `#800000` (disabled), `#550000` (never text: pressed, thin lines, DEV dial). Filled = red with black text, only for selected options, TURN OFF, FIND PLUG while unreachable and the emergency OFF; large actions are outlined (`ActionButton`). No ripple, elevation, gradients, dynamic color or overscroll. Only the launcher icon, also shown in ABOUT, has two reds of its own (`#C40000`, `#8C0000`, from the user's SVG). Material is deliberately not a dependency.
 - No system UI leaks: no soft keyboard, TextField, Toast, Snackbar, AlertDialog, Dialog window or permission prompt. Use `DarkroomKeypad`, `DarkroomBanner`, `DarkroomDialog`, `DarkroomPicker`, drawn inside the main window.
 - Volume keys are always consumed. Zero vibration (never use `combinedClickable`: it vibrates on long press).
 - UI copy: concise English darkroom terms. Numbers use `Locale.ROOT` (decimal point).
@@ -55,8 +55,10 @@ Package `cz.kubav.darkroomtimer`. Target phone: dedicated Xiaomi Mi 9.
 - Keypad: shows PREV and the range (in PRINT and TEST on two large lines), SET repeats the value. No ±1 s / ±1 EV keys; fine-tuning belongs in PRINT. Base minimum is 0.3 s.
 - Strip to PRINT takes two steps (tap a row, then USE ... IN PRINT): sets the time, offset 0, and the LINEAR or F-STOP mode of the test.
 - SETTINGS is a button in the top row (tap or hold), plus the PLUG SETUP banner. TOOLS is gone; DODGE & BURN and SPLIT-GRADE need another place in phase 3.
+- Supported plugs: Gen2+ with `switch:0`; the table is in GUIDE. No Switch component (404, e.g. Plug PM Gen3) = NO RELAY. Wi-Fi only: Bluetooth was discussed on 2026-12-31 and left as an idea. The open access point of a plug goes off after 15 minutes (Shelly); whether one with a password stays on is not confirmed.
 - FIND PLUG replaces mDNS: it reads `/shelly` on the phone's own /24 Wi-Fi network, only when tapped, and never sends a command.
 - Leaving a running test asks END TEST STRIP / STAY; ending switches the lamp off and goes to the chosen tab.
+- The app always opens on FOCUS (user decision 2026-12-31); the tab is not stored. After a return from another app or the lock screen it stays, and also while an exposure, test strip or DEV is running.
 - FOCUS switches off on leaving the tab, opening SETTINGS and in `onPause` (`onStop` can come seconds late).
 - CHECK PAPER blocks START until acknowledged.
 - STOP FAILED: OFF counts as confirmed when `GetStatus` says so, even if the answer to OFF was lost. 3 quick attempts (0.8 s timeouts, 2.9 s in all), then patient ones (normal timeouts, 1 s pause), at once on resume and when Wi-Fi returns. LIGHT IS OFF leaves the screen with `offPending`: no polling, no START or FOCUS until confirmed. START is locked for 2 s after the screen closes, because OFF sits in its place. The last 5 events are in DIAGNOSTICS.
@@ -65,25 +67,30 @@ Package `cz.kubav.darkroomtimer`. Target phone: dedicated Xiaomi Mi 9.
 - STAY OFF AFTER POWER LOSS is on for new installs only; an existing install keeps its value.
 - One LINEAR / F-STOP switch and one time shared by PRINT and TEST STRIP; it drives − and + and the spacing of the strips. Switching keeps the time and folds the offset into it.
 - Two separate steps: for − and + (0.1, 1 s or 1 to ⅛ stop) and between strips (0.5, 1, 2, 5 s or 1 to ⅛ stop).
+- LINEAR step between strips: BASE (`stepIsBase`, follows the base time, default for new installs), 1 s, 2 s, SET (0.3 to 60 s, one decimal). `stepIsBase` defaults to false in the class because saved tests omit defaults. This replaces 0.5 / 1 / 2 / 5 s.
+- BASE IS: STRIP 1 left, middle right. In LINEAR the middle is disabled and STRIP 1 used while the shortest strip would be below 0.3 s (`StripSetup.middleFits`); the stored `anchor` is kept and comes back. F-STOP never moves by itself.
 - BASE of TEST STRIP opens a panel like PRINT; the main TEST STRIP screen keeps its table.
-- TEST STRIP takes 2 to 10 strips (`StepSlider`, default 5). An even count has no middle: BASE goes to strip count / 2 + 1 (`StripSetup.baseStrip`). A table that does not fit scrolls, follows the current strip and shows half a row at the edge; the time keeps at least 80 dp. The triangles on BASE and the setup box mean "opens an editor"; only on this screen.
+- TEST STRIP takes 2 to 10 strips (`StepSlider`, default 5). An even count has no middle: BASE goes to strip count / 2 + 1 (`StripSetup.middleStrip`). A table that does not fit scrolls, follows the current strip and shows half a row at the edge; the time keeps at least 80 dp. The triangles on BASE and the setup box mean "opens an editor"; only on this screen.
 - AUTO test strip (`StripSequencer`): dark gap of 3, 5, 7, 10, 15 or 30 s, three beeps, only STOP, no pause. STOP is `StripSequencer.stop()` in both modes and always leads to NEW; END is offered only while a test waits for START. NEW is ignored for 0.6 s after a test was ended. The next strip fires only after a confirmed end, never in the background; NOT_STARTED waits for START.
 - DEV (`DevTimer`, independent of the plug): one turn of the dial is the whole time, marks at full minutes, no pause (removed at the user's request). One tap or key press starts, the next one stops (user decision 2026-12-30: hands are busy; no hold, no double tap, no vibration). `DevTimer.press` ignores everything 0.6 s after a start, stop or end. STOPPED AT keeps the elapsed time. REPEAT (`devRepeat`, saved) restarts the interval, counted from the first start; switched off, the current round is the last. Signals every 30 s and 60 s, one end signal (`DEV_ROUND`) after a round that continues, three (`DEV_END`) at the real end; DONE and STOPPED AT stay until the next start or time change, runs on across tabs. Replaces part of TRAY TIMER.
 - Brightness: window override only, reapplied on resume and focus. Measured on an Android 17 emulator: it reaches the display service unchanged with adaptive brightness on and off. If a phone still ignores it, the cause is in Android; no workaround.
 - ABOUT: version, "Made for the darkroom community by KU13AR.", "License: GPL-3.0. No warranty.", GitHub link as CONTACT (never the e-mail: the repository is public), diagnostics without IP and Wi-Fi name. Copying goes through a red panel, because Android 13+ then shows a bright one. Details of the last real plug are cached (`SeenPlug`), cleared when the IP changes, never taken from the simulated plug.
-- Version is in `app/build.gradle.kts`: raise `versionName` and `versionCode` with every release. License GPL-3.0-or-later, copyright KU13AR. Third-party licenses are listed in README: update the table when a dependency changes.
+- Version is in `app/build.gradle.kts`: raise `versionName` and `versionCode` with every release, add the version to `CHANGELOG.md` and to the Download table in README. The APK goes to GitHub Releases as `RedStop-<version>.apk`, tag `v<version>`, never into git. Public APKs are signed with the user's own key (since 0.4.0-beta): build `assembleRelease`, then the user runs `apksigner sign` with `~/RedStop-key/redstop.jks`, alias `redstop`, and types the password. Never ask for the password, never store it, and never publish a debug-signed APK. A debug build cannot be installed over a public one. License GPL-3.0-or-later, copyright KU13AR. Third-party licenses are listed in README: update the table when a dependency changes.
 
 ## Status (2026-12-30): update after every phase
 - Phases 1 and 2 are done, tested by unit tests and in an emulator.
 - Confirmed by the user on a Pixel 10 Pro with the real plug (2026-12-29): connection, switching the enlarger, basic controls. Nothing more specific was reported.
 - 0.2.0 tried by the user on 2026-12-30: "test ok", more tuning to come. No details given, so the list of unverified items below still stands.
 - Phase 2 is on `feature/test-strip`, not merged to `main`: ask the user first.
-- The user currently tests on a Pixel 10 Pro; the Mi 9 stays the target phone.
-- Not verified by the user yet: Mi 9, fractional `toggle_after`, STOP and Wi-Fi loss mid-exposure on the real plug, a whole test strip, sounds, fog test, bright status bar during app launch.
+- The user tests on a Pixel 10 Pro (Android 17).
+- Not verified by the user yet: fractional `toggle_after`, STOP and Wi-Fi loss mid-exposure on the real plug, a whole test strip, sounds, fog test, bright status bar during app launch.
 - The first round of the user's test feedback is done (LED, holding − and +, FOCUS off, SETTINGS, LINEAR / F-STOP, BASE panel, leave dialog); checked in the emulator, not yet by the user.
 - Version 0.2.0 (brightness, lighter reds, outlined buttons, equal tabs, DEV without pause, ABOUT, diagnostics, license) is done and checked in the emulator, also at 360 x 740 dp. The adaptive brightness problem on the Pixel is still open: `dumpsys display` from the phone is needed.
 - AUTO test strip and DEV are done too; checked in the emulator (sounds not audible there), not yet by the user. Next: fix what the user finds on the Pixel.
 - Version 0.3.0 (STOP FAILED fix, DEV with one tap and REPEAT, 2 to 10 strips, ABOUT texts) is done, checked with unit tests and in the emulator at 360 x 740 dp against a simulated plug; not yet by the user. Still open: the user's test whether OFF cancels `toggle_after` on the real plug.
 - Version 0.3.1-beta (2026-12-31, the first one the user calls a valid beta): STOP leads to NEW in MANUAL and AUTO, large END / NEW, single round signal in DEV, scroll to DARK PAUSE, two-line PREV and RANGE. Checked with unit tests and in the emulator, not yet by the user.
+- Version 0.4.0-beta (2026-12-31): name RedStop, new icon, step BASE and SET, setup screen without a title so that everything fits on a Pixel 10 Pro. Checked with unit tests and in the emulator, not yet by the user.
+- 0.4.0-beta tried by the user on 2026-12-31 with a bulb on the real plug: "test OK, everything works". Single items were not named.
+- The signed 0.4.0-beta APK was installed by the user on the Pixel 10 Pro on 2026-12-31: "works, controlling the enlarger is OK". Single items were not named; the Wi-Fi of the plug is still untested.
 - Phase 3 (DODGE & BURN, SPLIT-GRADE) waits until the user asks.
 - The user writes Czech; answer in Czech. The app and the docs stay in English.
