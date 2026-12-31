@@ -1,6 +1,6 @@
 # RedStop: user guide
 
-For version 0.4.0-beta. The screenshots show the app running against a simulated plug, so the plug name and
+For version 0.4.1-beta. The screenshots show the app running against a simulated plug, so the plug name and
 address in them are only examples.
 
 **Contents**
@@ -22,7 +22,8 @@ address in them are only examples.
 
 ## 1. What you need
 
-- An Android phone with Android 8.0 or newer, used upright. The app was tested on a Pixel 10 Pro with Android 17.
+- An Android phone with Android 8.0 or newer, used upright. The app was tested on a Pixel 10 Pro with Android 17,
+  and in emulators with Android 8, 12 and 15. It also runs on tablets, but the layout is made for phones.
 - A Shelly smart plug of the second generation or newer, with a relay. See [Supported plugs](#supported-plugs).
 - An enlarger with a lamp that may be switched at the mains. If yours has a transformer or its own electronics, check
   its manual and the load limit of the plug first.
@@ -125,6 +126,9 @@ This is a beta version, so do these checks once with the lamp and **without pape
 If any of these fails, do not use the app for prints yet and [report it](#reporting-a-problem).
 
 ## 5. Fog test: is the screen safe for your paper?
+
+The kind of screen matters. An OLED screen switches black areas off. An LCD screen, common in tablets and cheaper phones, has
+a light behind it that also shines through black, so test it with extra care or cover it with red darkroom film.
 
 A red screen is not automatically safe. Test every type of paper you use:
 

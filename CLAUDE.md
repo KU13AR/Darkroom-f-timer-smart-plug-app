@@ -92,5 +92,9 @@ Package `cz.kubav.darkroomtimer`: never rename it, nor the settings keys. Public
 - Version 0.4.0-beta (2026-12-31): name RedStop, new icon, step BASE and SET, setup screen without a title so that everything fits on a Pixel 10 Pro. Checked with unit tests and in the emulator, not yet by the user.
 - 0.4.0-beta tried by the user on 2026-12-31 with a bulb on the real plug: "test OK, everything works". Single items were not named.
 - The signed 0.4.0-beta APK was installed by the user on the Pixel 10 Pro on 2026-12-31: "works, controlling the enlarger is OK". Single items were not named; the Wi-Fi of the plug is still untested.
+- Confirmed by the user on the real plug on 2026-12-31: a whole AUTO test strip, and Wi-Fi loss during an exposure (the plug ends it in time). Constant fraction errors are accepted: strip and print use the same plug. The red screen was not fog tested; the phone lies aside.
+- 0.4.0-beta was checked on Android 8, 12, 15 and 17 in emulators. Version 0.4.1-beta: `fit(normal, short)` shrinks controls when less than 700 dp of height is available (`LocalShortScreen`), because the time in PRINT was unreadable at 360 x 640 dp. Check 1080x1920 at 480 dpi after every layout change. 0.4.0-beta was never published as an APK.
+- The signed 0.4.1-beta was installed over 0.4.0-beta by the user on the Pixel 10 Pro on 2026-12-31: "works ok". Single items were not named.
+- Next, when the user asks: a tablet layout for landscape (0.5.0; Android 16+ ignores the portrait lock from 600 dp). LCD screens leak light, so tablets need a fog test.
 - Phase 3 (DODGE & BURN, SPLIT-GRADE) waits until the user asks.
 - The user writes Czech; answer in Czech. The app and the docs stay in English.

@@ -14,8 +14,8 @@ android {
         // Do not raise to 37: it brings the local network permission and its bright system prompt.
         //noinspection OldTargetApi
         targetSdk = 36
-        versionCode = 5
-        versionName = "0.4.0-beta"
+        versionCode = 6
+        versionName = "0.4.1-beta"
     }
 
     compileOptions {

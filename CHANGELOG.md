@@ -3,7 +3,18 @@
 What changed in every version, newest first. The APK files are in
 [Releases](https://github.com/KU13AR/RedStop/releases).
 
+## 0.4.1-beta (2026-12-31)
+
+**Fixed**
+- PRINT and the keypad on short screens, such as older 16:9 phones: the time was too small to read. Controls are now a little
+  lower there and the time is large again. TEST shows more rows of the table. Taller phones look the same as before.
+
+**Checked**
+- Android 8, 12, 15 and 17 in an emulator against a simulated plug.
+
 ## 0.4.0-beta (2026-12-31)
+
+Not published as an APK; everything below is part of 0.4.1-beta.
 
 The app is now called **RedStop**; until 0.3.1 it was Darkroom Timer.
 

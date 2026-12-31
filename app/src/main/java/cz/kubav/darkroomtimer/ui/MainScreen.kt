@@ -79,9 +79,12 @@ import cz.kubav.darkroomtimer.ui.components.DarkroomButton
 import cz.kubav.darkroomtimer.ui.components.DarkroomDialog
 import cz.kubav.darkroomtimer.ui.components.DarkroomKeypad
 import cz.kubav.darkroomtimer.ui.components.Label
+import cz.kubav.darkroomtimer.ui.components.LocalShortScreen
+import cz.kubav.darkroomtimer.ui.components.SHORT_SCREEN
 import cz.kubav.darkroomtimer.ui.components.StepButton
 import cz.kubav.darkroomtimer.ui.components.StepSlider
 import cz.kubav.darkroomtimer.ui.components.blockTouches
+import cz.kubav.darkroomtimer.ui.components.fit
 import cz.kubav.darkroomtimer.ui.theme.Darkroom
 import kotlin.math.floor
 import kotlinx.coroutines.delay
@@ -96,29 +99,36 @@ fun DarkroomRoot(model: MainViewModel) {
     BackHandler { model.close() }
 
     CompositionLocalProvider(LocalOverscrollFactory provides null) {
-        Box(
+        BoxWithConstraints(
             Modifier
                 .fillMaxSize()
                 .background(Darkroom.Black)
-                .windowInsetsPadding(WindowInsets.displayCutout)
-                .padding(horizontal = 16.dp, vertical = 8.dp),
+                .windowInsetsPadding(WindowInsets.displayCutout),
         ) {
-            val s = settings ?: return@Box
-            MainScreen(model, s, screen, plug)
-            when (screen.overlay) {
-                Overlay.NONE -> Unit
-                Overlay.SETTINGS -> SettingsScreen(model, s, plug)
-                Overlay.BASE -> BasePanel(model, s, screen, plug)
-                Overlay.TIME_KEYPAD -> TimeKeypad(model, s)
-                Overlay.STRIP_SETUP -> StripSetupSheet(model, s.stripSetup, s.baseSeconds)
-                Overlay.STRIP_STEP -> StripStepKeypad(model, s.stripSetup, s.baseSeconds)
-                Overlay.LEAVE_TEST -> LeaveTestDialog(model, plug)
-                Overlay.DEV_TIME -> DevTimePanel(model, s, screen)
-                Overlay.DEV_KEYPAD -> DevKeypad(model, s)
+            CompositionLocalProvider(LocalShortScreen provides (maxHeight < SHORT_SCREEN)) {
+                Box(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp)) {
+                    settings?.let { Screens(model, it, screen, plug) }
+                }
             }
-            if (plug.phase == Phase.StopFailed) EmergencyOff(model)
         }
     }
+}
+
+@Composable
+private fun Screens(model: MainViewModel, settings: AppSettings, screen: ScreenState, plug: EnlargerState) {
+    MainScreen(model, settings, screen, plug)
+    when (screen.overlay) {
+        Overlay.NONE -> Unit
+        Overlay.SETTINGS -> SettingsScreen(model, settings, plug)
+        Overlay.BASE -> BasePanel(model, settings, screen, plug)
+        Overlay.TIME_KEYPAD -> TimeKeypad(model, settings)
+        Overlay.STRIP_SETUP -> StripSetupSheet(model, settings.stripSetup, settings.baseSeconds)
+        Overlay.STRIP_STEP -> StripStepKeypad(model, settings.stripSetup, settings.baseSeconds)
+        Overlay.LEAVE_TEST -> LeaveTestDialog(model, plug)
+        Overlay.DEV_TIME -> DevTimePanel(model, settings, screen)
+        Overlay.DEV_KEYPAD -> DevKeypad(model, settings)
+    }
+    if (plug.phase == Phase.StopFailed) EmergencyOff(model)
 }
 
 internal val BIG_BUTTON_HEIGHT = 109.dp
@@ -204,7 +214,7 @@ private fun Tabs(model: MainViewModel, selected: Tab) {
                 Tab.DEV to if (dev.running && elsewhere) ClockTime.format(remainingSeconds(dev, now)) else "DEV",
             ),
             // Smaller only on phones narrower than 390 dp.
-            selected, 71.dp, textSize = min(24.dp, maxWidth / 15), onSelect = model::selectTab,
+            selected, fit(71.dp, 60.dp), textSize = min(24.dp, maxWidth / 15), onSelect = model::selectTab,
             marked = Tab.DEV.takeIf { elsewhere && (dev.running || dev.finished) },
         )
     }
@@ -383,10 +393,10 @@ private fun ColumnScope.TimeControls(
         },
     )
     Joined(
-        listOf(true to "LINEAR", false to "F-STOP"), settings.linear, 48.dp,
+        listOf(true to "LINEAR", false to "F-STOP"), settings.linear, fit(48.dp, 44.dp),
         enabled = idle, onSelect = model::selectLinear,
     )
-    Spacer(Modifier.height(10.dp))
+    Spacer(Modifier.height(fit(10.dp, 6.dp)))
     val withOffset = inPrint && !settings.linear
     val entry = if (withOffset) {
         "BASE ${ExposureTiming.formatSeconds(settings.baseSeconds)} s · EDIT"
@@ -395,9 +405,10 @@ private fun ColumnScope.TimeControls(
     }
     DarkroomButton(
         entry, 21.dp, { model.open(Overlay.TIME_KEYPAD) },
-        Modifier.fillMaxWidth().height(48.dp), enabled = idle,
+        Modifier.fillMaxWidth().height(fit(48.dp, 44.dp)), enabled = idle,
     )
-    Spacer(Modifier.height(10.dp))
+    Spacer(Modifier.height(fit(10.dp, 6.dp)))
+    val stepSize = Modifier.size(112.dp, fit(112.dp, 92.dp))
     Row(verticalAlignment = Alignment.CenterVertically) {
         // Whole stops race to the limit, so they repeat more slowly than tenths of a second.
         val first = if (settings.linear && !screen.coarseLinearStep) 160L else 350L
@@ -406,7 +417,7 @@ private fun ColumnScope.TimeControls(
             model.steppedSeconds(settings, screen, direction, inPrint)
                 ?.let { "${ExposureTiming.formatSeconds(it)} s" }
         }
-        StepButton("−", { model.adjust(-1) }, Modifier.size(112.dp), idle, first, fastest, time(-1))
+        StepButton("−", { model.adjust(-1) }, stepSize, idle, first, fastest, time(-1))
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
             if (withOffset) {
                 Label("OFFSET", 14.dp, color = Darkroom.Dim)
@@ -421,9 +432,9 @@ private fun ColumnScope.TimeControls(
                 Label(step, 24.dp)
             }
         }
-        StepButton("+", { model.adjust(1) }, Modifier.size(112.dp), idle, first, fastest, time(1))
+        StepButton("+", { model.adjust(1) }, stepSize, idle, first, fastest, time(1))
     }
-    Spacer(Modifier.height(8.dp))
+    Spacer(Modifier.height(fit(8.dp, 4.dp)))
     Label("STEP OF − AND +", 14.dp, color = Darkroom.Dim)
     Spacer(Modifier.height(4.dp))
     if (settings.linear) {
@@ -434,7 +445,7 @@ private fun ColumnScope.TimeControls(
     } else {
         Choices(StopStep.entries.map { it to it.label }, settings.step, FRACTION_SIZE, onSelect = model::selectStep)
     }
-    Spacer(Modifier.height(12.dp))
+    Spacer(Modifier.height(fit(12.dp, 8.dp)))
 }
 
 /** BASE of TEST STRIP. DONE sits where the main button is. */
@@ -478,7 +489,7 @@ internal fun <T> Choices(
         options.forEach { (value, text) ->
             DarkroomButton(
                 text, size, { onSelect(value) },
-                Modifier.weight(1f).height(56.dp), filled = value == selected, enabled = enabled(value),
+                Modifier.weight(1f).height(fit(56.dp, 48.dp)), filled = value == selected, enabled = enabled(value),
             )
         }
     }
@@ -512,7 +523,7 @@ private fun ColumnScope.TestStripPane(
             model.open(Overlay.STRIP_SETUP)
         }
     }
-    Spacer(Modifier.height(8.dp))
+    Spacer(Modifier.height(fit(8.dp, 4.dp)))
     if (picking) {
         val title = when {
             test.complete -> "PICK THE BEST STRIP"
@@ -537,9 +548,10 @@ private fun ColumnScope.TestStripPane(
         )
     }
     val cumulative = setup.mode == StripMode.CUMULATIVE
+    val minTime = fit(MIN_TIME_HEIGHT, 64.dp)
     BoxWithConstraints(Modifier.weight(1f)) {
         val space = maxHeight - TABLE_HEADER
-        val room = if (picking) space else space - MIN_TIME_HEIGHT
+        val room = if (picking) space else space - minTime
         val rowHeight = when {
             // Large rows to tap, smaller ones before the table has to scroll.
             picking -> (room / rows.size).coerceIn(52.dp, 68.dp)
@@ -653,7 +665,7 @@ private fun RowScope.Tile(weight: Float, name: String, value: String, enabled: B
     Box(
         Modifier
             .weight(weight)
-            .height(72.dp)
+            .height(fit(72.dp, 60.dp))
             .clip(Corner)
             .border(1.5.dp, if (enabled) Darkroom.Dim else Darkroom.Off, Corner)
             .clickable(null, null, enabled = enabled, role = Role.Button, onClick = onClick),

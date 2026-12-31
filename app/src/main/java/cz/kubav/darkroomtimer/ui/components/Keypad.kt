@@ -59,7 +59,7 @@ fun DarkroomKeypad(
 
     Column(
         Modifier.fillMaxSize().background(Darkroom.Black).blockTouches(),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(fit(10.dp, 8.dp)),
     ) {
         Box(Modifier.fillMaxWidth().height(56.dp), contentAlignment = Alignment.Center) {
             Label(title, 20.dp, color = Darkroom.Dim)
@@ -85,8 +85,8 @@ fun DarkroomKeypad(
             Label(hint, 16.dp, Modifier.fillMaxWidth(), rangeColor, TextAlign.Center)
         } else {
             Column {
-                Label(hint, 32.dp, Modifier.fillMaxWidth(), align = TextAlign.Center)
-                Label(range, 24.dp, Modifier.fillMaxWidth(), rangeColor, TextAlign.Center)
+                Label(hint, fit(32.dp, 24.dp), Modifier.fillMaxWidth(), align = TextAlign.Center)
+                Label(range, fit(24.dp, 18.dp), Modifier.fillMaxWidth(), rangeColor, TextAlign.Center)
             }
         }
         val corner = if (signed) "±" else if (maxPoints == 0) "00" else "."
@@ -97,7 +97,7 @@ fun DarkroomKeypad(
                     row.forEach { key ->
                         DarkroomButton(
                             key, if (key == "DEL") 24.dp else 34.dp, { press(key) },
-                            Modifier.weight(1f).height(72.dp),
+                            Modifier.weight(1f).height(fit(72.dp, 60.dp)),
                         )
                     }
                 }
@@ -106,12 +106,12 @@ fun DarkroomKeypad(
             Modifier.padding(top = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            DarkroomButton("CANCEL", 18.dp, onDismiss, Modifier.weight(1f).height(96.dp))
+            DarkroomButton("CANCEL", 18.dp, onDismiss, Modifier.weight(1f).height(fit(96.dp, 80.dp)))
             ActionButton(
                 if (valid) "SET $shown$suffix" else "SET",
                 if (maxLength > 8) 19.dp else 28.dp,
                 { onConfirm(text) },
-                Modifier.weight(2f).height(96.dp), enabled = valid,
+                Modifier.weight(2f).height(fit(96.dp, 80.dp)), enabled = valid,
             )
         }
     }

@@ -3,7 +3,7 @@
 An offline f-stop enlarger timer for Android. It switches the enlarger through a Shelly Gen2+ smart plug over local
 Wi-Fi: no internet, no cloud, no account, no ads. The whole app is pure red on black.
 
-**Beta (0.4.0).** Try it with SIMULATED PLUG first, and check your own plug without paper before you rely on it.
+**Beta (0.4.1).** Try it with SIMULATED PLUG first, and check your own plug without paper before you rely on it.
 
 **[User guide with screenshots](docs/GUIDE.md)**: setup, step-by-step procedures, all settings and messages.
 
@@ -47,14 +47,15 @@ Planned: dodge and burn, split-grade.
 
 | Version | Date | APK | Changes |
 |---|---|---|---|
-| **0.4.0-beta** | 2026-12-31 | [RedStop-0.4.0-beta.apk](https://github.com/KU13AR/RedStop/releases/download/v0.4.0-beta/RedStop-0.4.0-beta.apk) | [What is new](CHANGELOG.md#040-beta-2026-12-31) |
+| **0.4.1-beta** | 2026-12-31 | [RedStop-0.4.1-beta.apk](https://github.com/KU13AR/RedStop/releases/download/v0.4.1-beta/RedStop-0.4.1-beta.apk) | [What is new](CHANGELOG.md#041-beta-2026-12-31) |
 
 All versions are in [Releases](https://github.com/KU13AR/RedStop/releases). How to install the file:
 [guide, chapter 1](docs/GUIDE.md#1-what-you-need).
 
 ## Requirements
 
-- **Phone:** Android 8.0 or newer, used upright. Tested on a Pixel 10 Pro with Android 17.
+- **Phone:** Android 8.0 or newer, used upright. Tested on a Pixel 10 Pro with Android 17, and in
+  emulators with Android 8, 12 and 15. Tablets are not supported yet: the app runs, but the layout is made for phones.
 - **Plug:** a Shelly smart plug of the second generation or newer, **with a relay**. Tested on the Shelly Plug M Gen3.
   Plug S Gen3, Outdoor Plug S Gen3, AZ Plug and Plus Plug S should work too. The Plug PM Gen3 has no relay and does not work.
   See [all models](docs/GUIDE.md#supported-plugs).

@@ -18,6 +18,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -113,6 +114,15 @@ fun ActionButton(
     text, textSize, onClick, modifier,
     enabled = enabled, outline = Darkroom.Red, outlineWidth = 3.dp,
 )
+
+/** True below [SHORT_SCREEN], as on older 16:9 phones: controls shrink so that the time stays readable. */
+val LocalShortScreen = staticCompositionLocalOf { false }
+
+val SHORT_SCREEN = 700.dp
+
+/** [normal], or [short] on a short screen. */
+@Composable
+fun fit(normal: Dp, short: Dp): Dp = if (LocalShortScreen.current) short else normal
 
 /**
  * − or +. Steps on touch-down and, when held, keeps stepping and speeds up from [firstRepeatMs]
