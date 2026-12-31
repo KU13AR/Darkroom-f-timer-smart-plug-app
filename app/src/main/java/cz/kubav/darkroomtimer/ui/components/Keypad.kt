@@ -5,7 +5,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -57,12 +60,12 @@ fun DarkroomKeypad(
         }
     }
 
-    Column(
-        Modifier.fillMaxSize().background(Darkroom.Black).blockTouches(),
-        verticalArrangement = Arrangement.spacedBy(fit(10.dp, 8.dp)),
-    ) {
+    val corner = if (signed) "±" else if (maxPoints == 0) "00" else "."
+    val rows = listOf("123", "456", "789").map { row -> row.map { it.toString() } }
+        .plusElement(listOf(corner, "0", "DEL"))
+    val display: @Composable ColumnScope.() -> Unit = {
         Box(Modifier.fillMaxWidth().height(56.dp), contentAlignment = Alignment.Center) {
-            Label(title, 20.dp, color = Darkroom.Dim)
+            Label(title, fit(20.dp, wide = 26.dp), color = Darkroom.Dim)
             DarkroomButton(
                 "CLR", 16.dp, { text = "" },
                 Modifier.align(Alignment.CenterEnd).width(80.dp).height(48.dp),
@@ -82,26 +85,54 @@ fun DarkroomKeypad(
         val warn = text.isNotEmpty() && !valid
         val rangeColor = if (warn) Darkroom.Red else Darkroom.Dim
         if (range == null) {
-            Label(hint, 16.dp, Modifier.fillMaxWidth(), rangeColor, TextAlign.Center)
+            Label(hint, fit(16.dp, wide = 24.dp), Modifier.fillMaxWidth(), rangeColor, TextAlign.Center)
         } else {
             Column {
-                Label(hint, fit(32.dp, 24.dp), Modifier.fillMaxWidth(), align = TextAlign.Center)
-                Label(range, fit(24.dp, 18.dp), Modifier.fillMaxWidth(), rangeColor, TextAlign.Center)
+                Label(hint, fit(32.dp, 24.dp, 46.dp), Modifier.fillMaxWidth(), align = TextAlign.Center)
+                Label(range, fit(24.dp, 18.dp, 34.dp), Modifier.fillMaxWidth(), rangeColor, TextAlign.Center)
             }
         }
-        val corner = if (signed) "±" else if (maxPoints == 0) "00" else "."
-        listOf("123", "456", "789").map { row -> row.map { it.toString() } }
-            .plusElement(listOf(corner, "0", "DEL"))
-            .forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    row.forEach { key ->
-                        DarkroomButton(
-                            key, if (key == "DEL") 24.dp else 34.dp, { press(key) },
-                            Modifier.weight(1f).height(fit(72.dp, 60.dp)),
-                        )
+    }
+
+    val base = Modifier.fillMaxSize().background(Darkroom.Black).blockTouches()
+    if (LocalWide.current) {
+        WidePanes(
+            base,
+            left = {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp), content = display)
+                Spacer(Modifier.height(16.dp))
+                val set = if (valid) "SET $shown$suffix" else "SET"
+                WideAction(set, { onConfirm(text) }, enabled = valid)
+            },
+            right = {
+                rows.forEach { row ->
+                    Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        row.forEach { key ->
+                            DarkroomButton(
+                                key, if (key == "DEL") 36.dp else 60.dp, { press(key) },
+                                Modifier.weight(1f).fillMaxHeight(),
+                            )
+                        }
                     }
+                    Spacer(Modifier.height(10.dp))
+                }
+                DarkroomButton("CANCEL", 36.dp, onDismiss, Modifier.fillMaxWidth().height(110.dp))
+            },
+        )
+        return
+    }
+    Column(base, verticalArrangement = Arrangement.spacedBy(fit(10.dp, 8.dp))) {
+        display()
+        rows.forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                row.forEach { key ->
+                    DarkroomButton(
+                        key, if (key == "DEL") 24.dp else 34.dp, { press(key) },
+                        Modifier.weight(1f).height(fit(72.dp, 60.dp)),
+                    )
                 }
             }
+        }
         Row(
             Modifier.padding(top = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),

@@ -109,6 +109,9 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         startLockedUntil = maxOf(startLockedUntil, now() + ms)
     }
 
+    /** Turning a tablet moves the buttons under the finger. */
+    fun layoutChanged() = lockStart()
+
     /** Keys never switch the focus light on, only off. */
     fun trigger() {
         val s = settings.value ?: return
@@ -130,7 +133,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     fun acknowledgePaper() = enlarger.acknowledgePaper()
     fun disableAutoTimers() = enlarger.disableAutoTimers()
     fun dismissNotice(id: Long) = enlarger.dismissNotice(id)
-    fun setForeground(active: Boolean) = enlarger.setForeground(active)
+    fun setForeground(active: Boolean) = container.setForeground(active)
 
     /** Behind another app the focus light goes off and AUTO lights no further strip. */
     fun setVisible(visible: Boolean) {
@@ -330,8 +333,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
 
     fun adjustDev(direction: Int): Boolean {
         val old = settings.value?.devSeconds ?: return false
-        val next = (old + direction * _screen.value.devStep)
-            .coerceIn(ClockTime.MIN_SECONDS, ClockTime.MAX_SECONDS)
+        val next = ClockTime.step(old, direction, _screen.value.devStep)
         if (next == old) {
             limit("TIME ${ClockTime.format(ClockTime.MIN_SECONDS)}–${ClockTime.format(ClockTime.MAX_SECONDS)}")
             return false
@@ -410,7 +412,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         val lastSeen = if (connected) System.currentTimeMillis() else seen?.lastSeenMs
         return Diagnostics.text(
             appVersion = appVersion,
-            phone = "${Build.MANUFACTURER} ${Build.MODEL}",
+            device = Diagnostics.device(Build.MANUFACTURER, Build.MODEL),
             android = "${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",
             plug = seen,
             plugStatus = state.leftStatus,

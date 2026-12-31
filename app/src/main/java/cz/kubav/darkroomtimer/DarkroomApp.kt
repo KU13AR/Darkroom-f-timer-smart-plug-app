@@ -59,6 +59,7 @@ class AppContainer(app: Application) {
     val appVersion: String? = app.packageManager.getPackageInfo(app.packageName, 0).versionName
     /** False behind another app or a locked screen. */
     var visible = false
+    private var startedScreens = 0
 
     val enlarger: EnlargerController = EnlargerController(
         scope = scope,
@@ -117,6 +118,15 @@ class AppContainer(app: Application) {
         _settings.value = new
         apply(old, new)
         saves.trySend(new)
+    }
+
+    /**
+     * Counted, because after an update Android can start a new screen before it stops the old one;
+     * the late stop must not end the polling.
+     */
+    fun setForeground(active: Boolean) {
+        startedScreens += if (active) 1 else -1
+        enlarger.setForeground(startedScreens > 0)
     }
 
     private fun apply(old: AppSettings, new: AppSettings) {

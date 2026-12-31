@@ -110,9 +110,10 @@ fun ActionButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    outlineWidth: Dp = 3.dp,
 ) = DarkroomButton(
     text, textSize, onClick, modifier,
-    enabled = enabled, outline = Darkroom.Red, outlineWidth = 3.dp,
+    enabled = enabled, outline = Darkroom.Red, outlineWidth = outlineWidth,
 )
 
 /** True below [SHORT_SCREEN], as on older 16:9 phones: controls shrink so that the time stays readable. */
@@ -120,9 +121,16 @@ val LocalShortScreen = staticCompositionLocalOf { false }
 
 val SHORT_SCREEN = 700.dp
 
-/** [normal], or [short] on a short screen. */
+/** True on a tablet in landscape: time and main button on the left, controls on the right. */
+val LocalWide = staticCompositionLocalOf { false }
+
+/** [normal], or [short] on a short screen, or [wide] on a tablet in landscape. */
 @Composable
-fun fit(normal: Dp, short: Dp): Dp = if (LocalShortScreen.current) short else normal
+fun fit(normal: Dp, short: Dp = normal, wide: Dp = normal): Dp = when {
+    LocalWide.current -> wide
+    LocalShortScreen.current -> short
+    else -> normal
+}
 
 /**
  * − or +. Steps on touch-down and, when held, keeps stepping and speeds up from [firstRepeatMs]
@@ -180,10 +188,13 @@ fun StepButton(
     ) {
         val color = if (enabled) Darkroom.Red else Darkroom.Off
         if (note == null) {
-            Label(text, 72.dp, color = color)
+            Label(text, fit(72.dp, wide = 100.dp), color = color)
         } else {
-            Label(text, 64.dp, Modifier.align(Alignment.TopCenter), color)
-            Label(note, 22.dp, Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp), color)
+            Label(text, fit(64.dp, wide = 100.dp), Modifier.align(Alignment.TopCenter), color)
+            Label(
+                note, fit(22.dp, wide = 32.dp),
+                Modifier.align(Alignment.BottomCenter).padding(bottom = fit(8.dp, wide = 20.dp)), color,
+            )
         }
     }
 }

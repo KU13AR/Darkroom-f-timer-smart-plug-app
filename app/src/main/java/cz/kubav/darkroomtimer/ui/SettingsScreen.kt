@@ -43,7 +43,9 @@ import cz.kubav.darkroomtimer.ui.components.DarkroomDialog
 import cz.kubav.darkroomtimer.ui.components.DarkroomKeypad
 import cz.kubav.darkroomtimer.ui.components.DarkroomPicker
 import cz.kubav.darkroomtimer.ui.components.Label
+import cz.kubav.darkroomtimer.ui.components.LocalWide
 import cz.kubav.darkroomtimer.ui.components.blockTouches
+import cz.kubav.darkroomtimer.ui.components.fit
 import cz.kubav.darkroomtimer.ui.theme.Darkroom
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -70,7 +72,7 @@ fun SettingsScreen(model: MainViewModel, settings: AppSettings, plug: EnlargerSt
                 Label("SETTINGS", 24.dp, Modifier.weight(1f))
                 DarkroomButton("CLOSE", 18.dp, model::close, Modifier.width(120.dp).height(56.dp))
             }
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+            val work: @Composable () -> Unit = {
                 Section("PLUG · ${plug.leftStatus}")
                 Spacer(Modifier.height(10.dp))
                 DarkroomButton(
@@ -100,6 +102,8 @@ fun SettingsScreen(model: MainViewModel, settings: AppSettings, plug: EnlargerSt
                     model.edit { it.copy(volumeKeys = !it.volumeKeys) }
                 }
 
+            }
+            val device: @Composable () -> Unit = {
                 Section("SCREEN")
                 BrightnessRow(model, settings)
 
@@ -118,7 +122,8 @@ fun SettingsScreen(model: MainViewModel, settings: AppSettings, plug: EnlargerSt
                 }
 
                 Section("ABOUT")
-                Spacer(Modifier.height(16.dp))
+                val version = model.appVersion ?: "UNKNOWN"
+                Spacer(Modifier.height(fit(16.dp, wide = 6.dp)))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     // The canvas is 108 wide and its circle 50.4: this makes the circle 48 dp.
                     Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
@@ -132,12 +137,20 @@ fun SettingsScreen(model: MainViewModel, settings: AppSettings, plug: EnlargerSt
                         Label("RedStop", 26.dp)
                         Label("f-stop timer", 16.dp, color = Darkroom.Dim)
                     }
+                    if (LocalWide.current) {
+                        Label(version, 18.dp, Modifier.weight(1f), align = TextAlign.End)
+                    }
                 }
-                SettingRow("VERSION") { Label(model.appVersion ?: "UNKNOWN", 18.dp) }
+                // On a tablet next to the name, so that everything fits without scrolling.
+                if (LocalWide.current) {
+                    Spacer(Modifier.height(8.dp))
+                } else {
+                    SettingRow("VERSION") { Label(version, 18.dp) }
+                }
                 Label("Made for the darkroom community by KU13AR.", 15.dp, maxLines = 2)
                 Spacer(Modifier.height(8.dp))
                 Label("License: GPL-3.0. No warranty.", 15.dp)
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(fit(8.dp, wide = 0.dp)))
                 SettingRow("CONTACT", CONTACT) {
                     DarkroomButton(
                         "COPY", 18.dp, { copying = "CONTACT" to CONTACT },
@@ -150,7 +163,18 @@ fun SettingsScreen(model: MainViewModel, settings: AppSettings, plug: EnlargerSt
                         Modifier.width(96.dp).height(56.dp),
                     )
                 }
-                Spacer(Modifier.height(48.dp))
+            }
+            if (LocalWide.current) {
+                Row(Modifier.weight(1f), Arrangement.spacedBy(48.dp)) {
+                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) { work() }
+                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) { device() }
+                }
+            } else {
+                Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                    work()
+                    device()
+                    Spacer(Modifier.height(48.dp))
+                }
             }
         }
         search?.let { SearchPanel(model, it) }
@@ -272,7 +296,7 @@ private fun signed(value: Int) = when {
 
 @Composable
 private fun Section(title: String) {
-    Spacer(Modifier.height(20.dp))
+    Spacer(Modifier.height(fit(20.dp, wide = 12.dp)))
     Label(title, 14.dp, color = Darkroom.Dim)
     Spacer(Modifier.height(4.dp))
     Box(Modifier.fillMaxWidth().height(1.dp).background(Darkroom.Dark))
@@ -281,12 +305,12 @@ private fun Section(title: String) {
 @Composable
 private fun SettingRow(name: String, note: String? = null, control: @Composable () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().height(76.dp),
+        Modifier.fillMaxWidth().height(fit(76.dp, wide = 62.dp)),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Label(name, 17.dp, maxLines = 2)
+            Label(name, fit(17.dp, wide = 20.dp), maxLines = 2)
             if (note != null) Label(note, 12.dp, color = Darkroom.Dim, maxLines = 2)
         }
         control()

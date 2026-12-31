@@ -55,6 +55,43 @@ class DevTimerTest {
     }
 
     @Test
+    fun shortTimeHasOnlyTheEndSignal() = rig {
+        timer.play(5)
+        pass(6_000)
+        assertEquals(listOf(Cue.DEV_END to 5L), cues)
+    }
+
+    @Test
+    fun oneSecondRepeatsWithoutDrift() = rig {
+        repeat = true
+        timer.play(1)
+        pass(3_500)
+        assertEquals(listOf(Cue.DEV_ROUND to 1L, Cue.DEV_ROUND to 2L, Cue.DEV_ROUND to 3L), cues)
+        assertEquals(500, elapsed)
+        repeat = false
+        pass(1_000)
+        assertEquals(Cue.DEV_END to 4L, cues.last())
+    }
+
+    @Test
+    fun anHourEndsAfterAnHour() = rig {
+        timer.play(3600)
+        pass(3_600_000)
+        assertEquals(Cue.DEV_END to 3600L, cues.last())
+        assertEquals(120, cues.size)
+    }
+
+    @Test
+    fun stepsStayInRangeAndOnRoundTimes() {
+        assertEquals(5, ClockTime.step(1, 1, 5))
+        assertEquals(10, ClockTime.step(5, 1, 5))
+        assertEquals(85, ClockTime.step(75, 1, 10))
+        assertEquals(1, ClockTime.step(5, -1, 5))
+        assertEquals(1, ClockTime.step(1, -1, 1))
+        assertEquals(3600, ClockTime.step(3590, 1, 30))
+    }
+
+    @Test
     fun pressingPlayAgainChangesNothing() = rig {
         timer.play(60)
         pass(20_000)
@@ -88,8 +125,11 @@ class DevTimerTest {
         assertEquals(90, ClockTime.parse("130"))
         assertEquals(90, ClockTime.parse("90"))
         assertEquals(600, ClockTime.parse("1000"))
+        assertEquals(3600, ClockTime.parse("6000"))
+        assertEquals(1, ClockTime.parse("1"))
+        assertEquals(5, ClockTime.parse("05"))
         assertEquals(30, ClockTime.parse("30"))
-        for (bad in listOf("", "29", "175", "1001", "5", "00")) assertNull(bad, ClockTime.parse(bad))
+        for (bad in listOf("", "0", "00", "175", "6001", "9999")) assertNull(bad, ClockTime.parse(bad))
         assertEquals("0:05", ClockTime.typed("5"))
         assertEquals("12:34", ClockTime.typed("1234"))
         assertEquals("1:05", ClockTime.format(65))

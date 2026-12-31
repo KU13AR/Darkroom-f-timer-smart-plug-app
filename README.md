@@ -1,15 +1,23 @@
 # RedStop - f-stop darkroom timer
 
-An offline f-stop enlarger timer for Android. It switches the enlarger through a Shelly Gen2+ smart plug over local
-Wi-Fi: no internet, no cloud, no account, no ads. The whole app is pure red on black.
+**English** | [Čeština](README.cs.md)
 
-**Beta (0.4.1).** Try it with SIMULATED PLUG first, and check your own plug without paper before you rely on it.
+An offline f-stop enlarger timer for Android phones and tablets. It switches the enlarger through a Shelly Gen2+ smart plug
+over local Wi-Fi: no internet, no cloud, no account, no ads. The whole app is pure red on black.
+
+**Beta (0.5.1).** It was tested with a real plug and a lamp, but not yet in a whole printing session with paper. Try it with SIMULATED PLUG first, and check your own plug without paper before you rely on it.
 
 **[User guide with screenshots](docs/GUIDE.md)**: setup, step-by-step procedures, all settings and messages.
 
 | TEST | PRINT | DEV |
 |---|---|---|
 | <img src="docs/images/test-pick.png" width="230" alt="Finished test strip, the best strip is picked"> | <img src="docs/images/print-fstop.png" width="230" alt="PRINT in f-stop mode"> | <img src="docs/images/dev-running.png" width="230" alt="Developer timer with REPEAT on"> |
+
+On a tablet in landscape the time and one very large button are on the left, everything you set is on the right:
+
+| TEST on a tablet | PRINT on a tablet |
+|---|---|
+| <img src="docs/images/tablet-pick.png" width="400" alt="Finished test strip on a tablet, the best strip is picked"> | <img src="docs/images/tablet-print.png" width="400" alt="PRINT on a tablet in landscape"> |
 
 ## Features
 
@@ -24,7 +32,7 @@ Wi-Fi: no internet, no cloud, no account, no ads. The whole app is pure red on b
 - Optional count-in, metronome and beeps, and a correction for the delay of the relay.
 
 **Developer**
-- **DEV:** a clock from 0:30 to 10:00 with signals every half-minute and minute. One tap starts it and one tap stops it.
+- **DEV:** a clock from 0:01 to 60:00 with signals every half-minute and minute. One tap starts it and one tap stops it.
 - REPEAT starts the time again for the next print. The timer keeps running on the other tabs.
 
 **Safety**
@@ -36,6 +44,7 @@ Wi-Fi: no internet, no cloud, no account, no ads. The whole app is pure red on b
 **Darkroom use**
 - Own keypad and messages in red. The app opens no bright keyboard, notification or dialog, and never vibrates.
 - Brightness from 1 % inside the app. Tapping the top row three times brings it back to 15 %.
+- Tablets have a landscape layout of their own. You can turn a tablet at any time, also during an exposure.
 - ENTER, SPACE and, if you allow it, the volume keys work as START and STOP.
 
 **Privacy**
@@ -47,7 +56,8 @@ Planned: dodge and burn, split-grade.
 
 | Version | Date | APK | Changes |
 |---|---|---|---|
-| **0.4.1-beta** | 2026-12-31 | [RedStop-0.4.1-beta.apk](https://github.com/KU13AR/RedStop/releases/download/v0.4.1-beta/RedStop-0.4.1-beta.apk) | [What is new](CHANGELOG.md#041-beta-2026-12-31) |
+| **0.5.1-beta** | 2026-12-31 | [RedStop-0.5.1-beta.apk](https://github.com/KU13AR/RedStop/releases/download/v0.5.1-beta/RedStop-0.5.1-beta.apk) | [What is new](CHANGELOG.md#051-beta-2026-12-31), with the tablet layout of 0.5.0 |
+| 0.4.1-beta | 2026-12-31 | [RedStop-0.4.1-beta.apk](https://github.com/KU13AR/RedStop/releases/download/v0.4.1-beta/RedStop-0.4.1-beta.apk) | [What is new](CHANGELOG.md#041-beta-2026-12-31) |
 
 All versions are in [Releases](https://github.com/KU13AR/RedStop/releases). How to install the file:
 [guide, chapter 1](docs/GUIDE.md#1-what-you-need).
@@ -55,12 +65,30 @@ All versions are in [Releases](https://github.com/KU13AR/RedStop/releases). How 
 ## Requirements
 
 - **Phone:** Android 8.0 or newer, used upright. Tested on a Pixel 10 Pro with Android 17, and in
-  emulators with Android 8, 12 and 15. Tablets are not supported yet: the app runs, but the layout is made for phones.
+  emulators with Android 8, 12 and 15.
+- **Or a tablet:** Android 8.0 or newer, upright or [in landscape](docs/GUIDE.md#tablets).
+  Tested on a Lenovo TB128XU with Android 13, and in emulators with Android 8 and 17.
+- **Screen:** OLED is the better choice. LCD, which most tablets have, also glows where the picture is black. See
+  [Screen and light](#screen-and-light).
 - **Plug:** a Shelly smart plug of the second generation or newer, **with a relay**. Tested on the Shelly Plug M Gen3.
   Plug S Gen3, Outdoor Plug S Gen3, AZ Plug and Plus Plug S should work too. The Plug PM Gen3 has no relay and does not work.
   See [all models](docs/GUIDE.md#supported-plugs).
-- **Connection:** Wi-Fi only, not Bluetooth. The phone and the plug are on the same Wi-Fi, which needs no internet, or the
-  phone connects straight to the Wi-Fi of the plug, without any router. See [both ways](docs/GUIDE.md#3-connect-the-plug).
+- **Connection:** Wi-Fi only, not Bluetooth. The phone or tablet and the plug are on the same Wi-Fi, which needs no internet,
+  or the device connects straight to the Wi-Fi of the plug, without any router. See
+  [both ways](docs/GUIDE.md#3-connect-the-plug). The app remembers the plug, and more than one device can use it.
+
+## Screen and light
+
+A red picture does not make a screen a safelight. What matters is the kind of screen, its size, the brightness and the distance.
+
+| | OLED, AMOLED | LCD, IPS, TFT |
+|---|---|---|
+| Found in | Many newer phones, some tablets | Most tablets, cheaper and older phones |
+| Black areas | Switched off, no light | A light behind the picture shines through a little, and that light is white |
+| Before use | Fog test | Fog test, always. If it fails, lower the brightness, move it away or cover it with red darkroom film |
+
+A tablet is also several times larger than a phone, so it gives more light at the same brightness. How to recognise your screen
+and how to test it: [guide, chapter 5](docs/GUIDE.md#5-fog-test-is-the-screen-safe-for-your-paper).
 
 ## Build it yourself
 
@@ -84,7 +112,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 ## Reporting a problem
 
 Copy the text from SETTINGS > DIAGNOSTICS and open an [issue](https://github.com/KU13AR/RedStop/issues).
-It contains versions, phone and plug details and the last STOP FAILED events, but no address and no Wi-Fi name.
+It contains versions, device and plug details and the last STOP FAILED events, but no address and no Wi-Fi name.
 
 ## License
 

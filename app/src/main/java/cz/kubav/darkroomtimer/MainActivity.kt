@@ -1,6 +1,8 @@
 package cz.kubav.darkroomtimer
 
 import android.annotation.SuppressLint
+import android.content.pm.ActivityInfo
+import android.content.res.Configuration
 import android.os.Bundle
 import android.view.KeyEvent
 import android.view.ViewGroup
@@ -18,6 +20,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import cz.kubav.darkroomtimer.core.KeyGate
 import cz.kubav.darkroomtimer.core.KeyKind
+import cz.kubav.darkroomtimer.core.ScreenFit
 import cz.kubav.darkroomtimer.ui.DarkroomRoot
 import cz.kubav.darkroomtimer.ui.MainViewModel
 import cz.kubav.darkroomtimer.ui.Overlay
@@ -38,6 +41,7 @@ class MainActivity : ComponentActivity() {
         val black = SystemBarStyle.dark(android.graphics.Color.BLACK)
         enableEdgeToEdge(statusBarStyle = black, navigationBarStyle = black)
         super.onCreate(savedInstanceState)
+        allowRotation(resources.configuration)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         window.decorView.isHapticFeedbackEnabled = false
         window.decorView.isSoundEffectsEnabled = false
@@ -51,6 +55,22 @@ class MainActivity : ComponentActivity() {
         findViewById<ViewGroup>(android.R.id.content).descendantFocusability =
             ViewGroup.FOCUS_BLOCK_DESCENDANTS
         setContent { DarkroomRoot(model) }
+    }
+
+    // A foldable phone becomes a tablet when opened.
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        allowRotation(newConfig)
+    }
+
+    /** Phones stay upright, as in the manifest. Tablets turn freely, unless the user locked them. */
+    private fun allowRotation(config: Configuration) {
+        val wanted = if (config.smallestScreenWidthDp >= ScreenFit.TABLET_DP) {
+            ActivityInfo.SCREEN_ORIENTATION_FULL_USER
+        } else {
+            ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        }
+        if (requestedOrientation != wanted) requestedOrientation = wanted
     }
 
     override fun onStart() {

@@ -18,7 +18,7 @@ class DiagnosticsTest {
         assertEquals(
             """
             RedStop 0.2.0
-            Phone: Google Pixel 10 Pro
+            Device: Google Pixel 10 Pro
             Android: 17 (API 37)
             Plug model: S3PL-00112EU
             Plug firmware: 1.4.4
@@ -51,5 +51,11 @@ class DiagnosticsTest {
         val text = Diagnostics.text("1", "1", "1", null, "PLUG OK", null, 0, log) { "T$it" }
         assertEquals("STOP FAILED: LAST 5", text.lines()[8])
         assertEquals("T7 FOCUS, 7 RETRIES, OFF CONFIRMED", text.lines().last())
+    }
+
+    @Test
+    fun makerIsNotRepeated() {
+        assertEquals("Lenovo TB128XU", Diagnostics.device("LENOVO", "Lenovo TB128XU"))
+        assertEquals("Google Pixel 10 Pro", Diagnostics.device("Google", "Pixel 10 Pro"))
     }
 }

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -62,7 +63,10 @@ fun DarkroomDialog(
         Modifier.fillMaxSize().background(Darkroom.Black).blockTouches(),
         contentAlignment = Alignment.Center,
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(
+            Modifier.widthIn(max = 640.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
             Label(title, 24.dp, Modifier.fillMaxWidth(), align = TextAlign.Center, maxLines = 2)
             content()
             DarkroomButton(dismissText, 20.dp, onDismiss, Modifier.fillMaxWidth().height(64.dp))

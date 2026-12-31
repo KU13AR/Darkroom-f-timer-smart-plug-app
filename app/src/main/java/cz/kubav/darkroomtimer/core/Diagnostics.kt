@@ -7,7 +7,7 @@ data class SeenPlug(val model: String?, val firmware: String?, val lastSeenMs: L
 object Diagnostics {
     fun text(
         appVersion: String?,
-        phone: String?,
+        device: String?,
         android: String?,
         plug: SeenPlug?,
         plugStatus: String,
@@ -18,7 +18,7 @@ object Diagnostics {
         formatTime: (Long) -> String = Long::toString,
     ): String = listOf(
         "RedStop ${known(appVersion)}",
-        "Phone: ${known(phone)}",
+        "Device: ${known(device)}",
         "Android: ${known(android)}",
         "Plug model: ${known(plug?.model)}",
         "Plug firmware: ${known(plug?.firmware)}",
@@ -31,6 +31,10 @@ object Diagnostics {
             "${formatTime(it.atMs)} ${it.screen}, ${it.retries} RETRIES, ${it.outcome.text}"
         },
     ).joinToString("\n")
+
+    /** Many makers repeat their name in the model: "LENOVO" and "Lenovo TB128XU". */
+    fun device(maker: String, model: String): String =
+        if (model.startsWith(maker, ignoreCase = true)) model else "$maker $model"
 
     private fun known(value: String?) = value?.trim()?.ifEmpty { null } ?: "UNKNOWN"
 }

@@ -40,6 +40,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -52,13 +53,15 @@ import cz.kubav.darkroomtimer.ui.components.DarkroomBanner
 import cz.kubav.darkroomtimer.ui.components.DarkroomButton
 import cz.kubav.darkroomtimer.ui.components.DarkroomKeypad
 import cz.kubav.darkroomtimer.ui.components.Label
+import cz.kubav.darkroomtimer.ui.components.LocalWide
 import cz.kubav.darkroomtimer.ui.components.StepButton
 import cz.kubav.darkroomtimer.ui.components.blockTouches
+import cz.kubav.darkroomtimer.ui.components.fit
 import cz.kubav.darkroomtimer.ui.theme.Darkroom
 import kotlinx.coroutines.delay
 
-private val PRESETS = listOf(60, 90, 120)
-private val DEV_STEPS = listOf(5, 10, 30)
+internal val PRESETS = listOf(60, 90, 120)
+private val DEV_STEPS = listOf(1, 5, 10, 30)
 
 /** The current time, refreshed only while [active]. */
 @Composable
@@ -112,7 +115,7 @@ internal fun ColumnScope.DevPane(model: MainViewModel, settings: AppSettings) {
 
 /** One turn is the whole time. Dark red filling, so the clock gives little light. */
 @Composable
-private fun DevClock(model: MainViewModel, dev: DevState, settings: AppSettings, modifier: Modifier) {
+internal fun DevClock(model: MainViewModel, dev: DevState, settings: AppSettings, modifier: Modifier) {
     val now = tickingNow(model, dev.running)
     val total = dev.totalSeconds ?: settings.devSeconds
     val remaining = if (dev.running) remainingSeconds(dev, now) else total
@@ -131,9 +134,11 @@ private fun DevClock(model: MainViewModel, dev: DevState, settings: AppSettings,
             drawCircle(Darkroom.Dim, inner.width / 2, style = Stroke(ring))
             // The start and every full minute.
             for (second in 0 until total step 60) {
+                // Long times: only every fifth minute gets a long mark, or the dial fills up.
+                val mark = if (total <= 600 || second % 300 == 0) 22.dp else 10.dp
                 rotate(360f * second / total) {
                     drawLine(
-                        Darkroom.Red, Offset(center.x, ring), Offset(center.x, ring + 22.dp.toPx()),
+                        Darkroom.Red, Offset(center.x, ring), Offset(center.x, ring + mark.toPx()),
                         strokeWidth = 5.dp.toPx(),
                     )
                 }
@@ -157,15 +162,20 @@ private fun DevClock(model: MainViewModel, dev: DevState, settings: AppSettings,
 
 /** One tap plays, one tap stops. */
 @Composable
-private fun DevButton(model: MainViewModel, running: Boolean, modifier: Modifier) =
-    IconButton(modifier, filled = false, model::pressDev, { contentDescription = if (running) "Stop" else "Play" }) {
+internal fun DevButton(
+    model: MainViewModel,
+    running: Boolean,
+    modifier: Modifier,
+    height: Dp = BIG_BUTTON_HEIGHT,
+) =
+    IconButton(modifier.height(height), filled = false, model::pressDev, { contentDescription = if (running) "Stop" else "Play" }) {
         if (running) drawRect(it) else play(it)
     }
 
 @Composable
-private fun RepeatButton(model: MainViewModel, on: Boolean, modifier: Modifier) =
+internal fun RepeatButton(model: MainViewModel, on: Boolean, modifier: Modifier) =
     IconButton(
-        modifier, filled = on, model::toggleDevRepeat,
+        modifier.height(BIG_BUTTON_HEIGHT), filled = on, model::toggleDevRepeat,
         {
             contentDescription = "Repeat"
             toggleableState = ToggleableState(on)
@@ -182,15 +192,14 @@ private fun IconButton(
 ) {
     Box(
         modifier
-            .height(BIG_BUTTON_HEIGHT)
             .clip(Corner)
             .background(if (filled) Darkroom.Red else Darkroom.Black)
-            .border(3.dp, Darkroom.Red, Corner)
+            .border(fit(3.dp, wide = 5.dp), Darkroom.Red, Corner)
             .clickable(null, null, role = Role.Button, onClick = onClick)
             .semantics(properties = describe),
         contentAlignment = Alignment.Center,
     ) {
-        Canvas(Modifier.size(54.dp)) { icon(if (filled) Darkroom.Black else Darkroom.Red) }
+        Canvas(Modifier.size(fit(54.dp, wide = 84.dp))) { icon(if (filled) Darkroom.Black else Darkroom.Red) }
     }
 }
 
@@ -229,35 +238,46 @@ private fun DrawScope.play(color: Color) {
 /** The custom time, set the same way as in PRINT. */
 @Composable
 internal fun DevTimePanel(model: MainViewModel, settings: AppSettings, screen: ScreenState) {
+    val time: @Composable (Modifier) -> Unit = { modifier ->
+        BoxWithConstraints(
+            modifier.fillMaxWidth().pointerInput(model) {
+                detectTapGestures(onLongPress = { model.open(Overlay.DEV_KEYPAD) })
+            },
+            contentAlignment = Alignment.Center,
+        ) {
+            Label(ClockTime.format(settings.devSeconds), min(maxHeight * 0.8f, maxWidth / 2.7f))
+        }
+    }
+    val controls: @Composable ColumnScope.() -> Unit = {
+        DarkroomButton(
+            "ENTER TIME", fit(21.dp, wide = 28.dp), { model.open(Overlay.DEV_KEYPAD) },
+            Modifier.fillMaxWidth().height(fit(48.dp, wide = 72.dp)),
+        )
+        Spacer(Modifier.height(fit(10.dp, wide = 20.dp)))
+        val stepSize = Modifier.size(fit(112.dp, wide = 190.dp), fit(112.dp, wide = 220.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            StepButton("−", { model.adjustDev(-1) }, stepSize, fastestRepeatMs = 80)
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                Label("CHANGE", fit(14.dp, wide = 21.dp), color = Darkroom.Dim)
+                Label("±${screen.devStep} s", fit(24.dp, wide = 32.dp))
+            }
+            StepButton("+", { model.adjustDev(1) }, stepSize, fastestRepeatMs = 80)
+        }
+        Spacer(Modifier.height(fit(8.dp, wide = 24.dp)))
+        Label("STEP OF − AND +", fit(14.dp, wide = 20.dp), color = Darkroom.Dim)
+        Spacer(Modifier.height(fit(4.dp, wide = 10.dp)))
+        Choices(DEV_STEPS.map { it to "$it s" }, screen.devStep, onSelect = model::selectDevStep)
+        Spacer(Modifier.height(12.dp))
+    }
+    if (LocalWide.current) {
+        WidePanel("DEVELOPING TIME", model, screen, time, controls)
+        return
+    }
     Box(Modifier.fillMaxSize().background(Darkroom.Black).blockTouches()) {
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
             Label("DEVELOPING TIME", 24.dp, Modifier.padding(top = 16.dp))
-            BoxWithConstraints(
-                Modifier.fillMaxWidth().weight(1f).pointerInput(model) {
-                    detectTapGestures(onLongPress = { model.open(Overlay.DEV_KEYPAD) })
-                },
-                contentAlignment = Alignment.Center,
-            ) {
-                Label(ClockTime.format(settings.devSeconds), min(maxHeight * 0.8f, maxWidth / 2.7f))
-            }
-            DarkroomButton(
-                "ENTER TIME", 21.dp, { model.open(Overlay.DEV_KEYPAD) },
-                Modifier.fillMaxWidth().height(48.dp),
-            )
-            Spacer(Modifier.height(10.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                StepButton("−", { model.adjustDev(-1) }, Modifier.size(112.dp), fastestRepeatMs = 80)
-                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Label("CHANGE", 14.dp, color = Darkroom.Dim)
-                    Label("±${screen.devStep} s", 24.dp)
-                }
-                StepButton("+", { model.adjustDev(1) }, Modifier.size(112.dp), fastestRepeatMs = 80)
-            }
-            Spacer(Modifier.height(8.dp))
-            Label("STEP OF − AND +", 14.dp, color = Darkroom.Dim)
-            Spacer(Modifier.height(4.dp))
-            Choices(DEV_STEPS.map { it to "$it s" }, screen.devStep, onSelect = model::selectDevStep)
-            Spacer(Modifier.height(12.dp))
+            time(Modifier.weight(1f))
+            controls()
             ActionButton(
                 "DONE", 42.dp, model::close,
                 Modifier.fillMaxWidth().height(BIG_BUTTON_HEIGHT),

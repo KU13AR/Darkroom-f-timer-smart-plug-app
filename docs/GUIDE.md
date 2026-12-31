@@ -1,6 +1,8 @@
 # RedStop: user guide
 
-For version 0.4.1-beta. The screenshots show the app running against a simulated plug, so the plug name and
+**English** | [Čeština](GUIDE.cs.md)
+
+For version 0.5.1-beta. The screenshots show the app running against a simulated plug, so the plug name and
 address in them are only examples.
 
 **Contents**
@@ -11,7 +13,7 @@ address in them are only examples.
 4. [Check your plug before using paper](#4-check-your-plug-before-using-paper)
 5. [Fog test: is the screen safe for your paper?](#5-fog-test-is-the-screen-safe-for-your-paper)
 6. [Before every session](#6-before-every-session)
-7. [The screen at a glance](#7-the-screen-at-a-glance)
+7. [The screen at a glance](#7-the-screen-at-a-glance), also on [tablets](#tablets)
 8. [FOCUS: compose and focus](#8-focus-compose-and-focus)
 9. [TEST: make a test strip](#9-test-make-a-test-strip)
 10. [PRINT: expose the print](#10-print-expose-the-print)
@@ -22,13 +24,19 @@ address in them are only examples.
 
 ## 1. What you need
 
-- An Android phone with Android 8.0 or newer, used upright. The app was tested on a Pixel 10 Pro with Android 17,
-  and in emulators with Android 8, 12 and 15. It also runs on tablets, but the layout is made for phones.
+- An Android phone or tablet with Android 8.0 or newer. The app was tested on a Pixel 10 Pro with Android 17, and in
+  emulators with Android 8, 12 and 15. The tablet layout was tested on a Lenovo TB128XU with Android 13, and in emulators with
+  Android 8 and 17.
+  Phones are used upright, tablets [either way](#tablets).
+- If you can choose, take a device with an **OLED screen**. An LCD screen also glows where the picture is black; read
+  [chapter 5](#5-fog-test-is-the-screen-safe-for-your-paper) first.
 - A Shelly smart plug of the second generation or newer, with a relay. See [Supported plugs](#supported-plugs).
 - An enlarger with a lamp that may be switched at the mains. If yours has a transformer or its own electronics, check
   its manual and the load limit of the plug first.
 - Wi-Fi that both the phone and the plug can reach. It does not need internet access, and it can be the Wi-Fi of the plug
   itself. The app does not use Bluetooth, although the plug has it.
+
+Where this guide says "phone", the same is true for a tablet, unless it says otherwise.
 
 ### Supported plugs
 
@@ -53,9 +61,22 @@ The load is for resistive lamps, such as ordinary bulbs. Shelly changes its prod
 ### Install the app
 
 1. On the phone open the [download section](../README.md#download) and download the APK.
-2. Open the downloaded file. Android asks once to allow installing apps from your browser or file manager; allow it. Google
-   Play Protect may also warn that it does not know the app.
-3. To update, install the new APK over the old one. Your settings stay.
+2. Open the downloaded file. Android asks once to allow installing apps from your browser or file manager; allow it.
+3. Google Play Protect may say that it does not know the app and offer to scan it. Let the scan finish; it needs internet. Or
+   open **More details** and choose to install anyway.
+4. To update, install the new APK over the old one. Your settings stay.
+
+**"App not installed", and nothing else happens?** This happened on one tablet, without any reason shown. Play
+Protect was scanning the app, and the account of the tablet was probably supervised by a parent.
+
+1. Connect to Wi-Fi with internet, restart the device and open the APK again from the file manager. Wait a moment after tapping
+   Install.
+2. Check that the file is complete and that there is enough free space.
+3. If the account belongs to a child (Google Family Link), the parent has to allow apps from unknown sources in Family Link.
+4. The last resort is a computer and a cable: turn on USB debugging in the developer options, run `adb install --user 0` with the
+   APK, and turn USB debugging off again.
+
+There is no need to turn Play Protect off.
 
 ## 2. First start
 
@@ -95,6 +116,15 @@ Then:
    addresses are accepted.
 6. The top row must now show **PLUG OK**. If it shows something else, see [Messages](#14-messages-and-problems).
 
+### Good to know
+
+- **You connect only once.** The app remembers the address of the plug. If your router gives the plug another address, use FIND
+  PLUG again.
+- **More than one device** can be connected, for example a phone and a tablet. Both show what the plug reports. For printing use
+  only one: the other one offers SWITCH OFF, which would end your exposure.
+- **The red light of the plug stays on after you close the app,** because the setting is stored in the plug. Turn it off with
+  PLUG LED (RED) in SETTINGS.
+
 ### The Wi-Fi of the plug
 
 > **Shelly switches the open Wi-Fi of the plug off by itself after 15 minutes.** If that happens while you work, STOP no longer
@@ -127,10 +157,27 @@ If any of these fails, do not use the app for prints yet and [report it](#report
 
 ## 5. Fog test: is the screen safe for your paper?
 
-The kind of screen matters. An OLED screen switches black areas off. An LCD screen, common in tablets and cheaper phones, has
-a light behind it that also shines through black, so test it with extra care or cover it with red darkroom film.
+A red screen is not automatically safe. Black and white paper is sensitive to blue and green light, and a screen can give a
+little of both even when the picture is only red and black.
 
-A red screen is not automatically safe. Test every type of paper you use:
+### OLED or LCD?
+
+| | OLED, AMOLED | LCD, IPS, TFT |
+|---|---|---|
+| Found in | Many newer phones, some tablets | Most tablets, cheaper and older phones |
+| Black areas | Switched off, no light | A white light behind the picture shines through a little |
+| Red areas | The red points give their own light | The white light goes through a red filter, which can let a little of other colors pass |
+| Lower brightness | The red gets darker | The whole light behind the picture gets darker, so black glows less too |
+
+**How to recognise yours:** look for the display type in the specifications of the device. Or open the app in a completely dark
+room and wait until your eyes get used to it. If the black areas glow grey, it is an LCD. On an OLED you cannot tell where
+the screen ends.
+
+**Size counts too.** At the same brightness a tablet gives several times more light than a phone, simply because it is larger.
+
+### The test
+
+Test every type of paper you use, and every device:
 
 1. Set the brightness you want to work with in SETTINGS > SCREEN.
 2. In the dark, put a coin on a piece of the paper, at the real working distance from the phone. Leave the plug connected,
@@ -139,6 +186,19 @@ A red screen is not automatically safe. Test every type of paper you use:
 4. If you can see the outline of the coin, lower the brightness or move the phone away, and repeat the test. If the light
    of the plug is the cause, turn off PLUG LED (RED).
 
+**A stricter test.** Paper that has already been exposed is more sensitive than fresh paper. Before step 2 give the whole
+sheet a short exposure under the enlarger that develops to a light grey. The coin then shows even a little fog that you
+would not see on white paper, but that would lower the contrast of your prints.
+
+### If the screen is not safe
+
+- Lower the brightness in the app. Once your eyes are used to the dark, a few per cent are often enough.
+- Move the device further from the paper and the trays, or turn it so that it does not shine on them.
+- Cover the whole screen with red film made for darkrooms. Touch usually works through a thin film. Ordinary red foil may let
+  other colors pass, so repeat the test with the film on.
+
+Repeat the test after you change the device, the brightness, the paper or the place.
+
 Panchromatic materials must not see the screen at all.
 
 ## 6. Before every session
@@ -146,6 +206,9 @@ Panchromatic materials must not see the screen at all.
 - Turn on Do Not Disturb.
 - Turn on airplane mode, then turn Wi-Fi back on.
 - Charge the phone and **unplug** it: charging can light up the screen.
+- On a tablet lock the rotation, unless you want to turn it, and check that no light on its frame stays on.
+- Print from one device only, see [Good to know](#good-to-know).
+- Do not swipe from the edge of the screen near open paper: Android then shows its own bars for a moment, and they are not red.
 - Start the app and wait for PLUG OK before you open the paper.
 
 ## 7. The screen at a glance
@@ -153,7 +216,7 @@ Panchromatic materials must not see the screen at all.
 <img src="images/print-fstop.png" width="230" alt="PRINT screen in F-STOP mode">
 
 - **Top row:** on the left the connection to the plug, on the right the state of the enlarger as the plug reported it.
-  SETTINGS is in the middle and is locked during an exposure.
+  SETTINGS with the gear is in the middle and is locked during an exposure. A narrow phone shows only the gear.
 - **Tabs:** FOCUS, TEST, PRINT and DEV. The app opens on FOCUS, unless an exposure, a test or DEV is still running.
 - **The large button at the bottom** starts and stops. START has a thin outline and shows its time. STOP has a thick
   outline and a square, and reacts as soon as you touch it.
@@ -162,6 +225,52 @@ Panchromatic materials must not see the screen at all.
 
 A keyboard also works: ENTER or SPACE is START and STOP. You can allow the volume keys to do the same in SETTINGS. In FOCUS
 keys can only turn the light off, never on.
+
+### Leaving the app
+
+There is no button for closing. Leave the app like any other, with the Home gesture or button. Do it only when the paper is
+covered, because Android shows its own bright screens.
+
+- The FOCUS light goes off at once.
+- A running exposure ends in time, because the plug ends it.
+- A test strip does not light the lamp again until you come back.
+- DEV runs on, but Android may delay its signals. If you swipe the app away from the recent apps, DEV ends without a signal.
+
+### Tablets
+
+Everything in this guide works on a tablet in the same way. Only the places on the screen differ.
+
+**In landscape** the time and one very large button are on the left. That button is always the next step and never moves: START,
+STOP, TURN ON, USE, SET or DONE. Everything you set is on the right, and so are the messages.
+
+| | |
+|---|---|
+| <img src="images/tablet-focus.png" width="400" alt="FOCUS on a tablet with the enlarger light on"> | <img src="images/tablet-print.png" width="400" alt="PRINT on a tablet in landscape"> |
+| FOCUS | PRINT |
+| <img src="images/tablet-setup.png" width="400" alt="Strip setup on a tablet, everything on one screen"> | <img src="images/tablet-test.png" width="400" alt="TEST on a tablet during an exposure"> |
+| TEST: the whole setup on one screen | TEST: exposing a strip |
+| <img src="images/tablet-pick.png" width="400" alt="Finished test on a tablet with one strip picked"> | <img src="images/tablet-dev.png" width="400" alt="DEV running on a tablet"> |
+| TEST: choosing the best strip | DEV |
+| <img src="images/tablet-settings.png" width="400" alt="SETTINGS on a tablet in two columns"> | |
+| SETTINGS in two columns | |
+
+In TEST the table is on the right, with END or NEW below it. Tap the best strip: its time appears on the left and the large
+button puts it in PRINT.
+
+**Upright** a tablet shows the same layout as a phone, only larger:
+
+<img src="images/tablet-upright.png" width="300" alt="PRINT on a tablet held upright">
+
+**Turning.** You can turn a tablet at any time, also while the lamp is on: nothing stops or starts again. START is locked for
+a moment after it, so you cannot hit it by accident. If the picture does not turn, allow rotation in Android; if you do not want
+it to turn, lock it there. Phones always stay upright.
+
+**Where to put it.** Stand it so that it does not shine on the paper or the trays, and keep it away from the wet side. A tablet
+gives more light than a phone, and most tablets have an LCD screen: do the
+[fog test](#5-fog-test-is-the-screen-safe-for-your-paper) first.
+
+On a real tablet the layout, turning and controlling the plug were tested on a Lenovo TB128XU with Android 13. The fog test was not
+done on it. If you use another tablet, please [tell us](#reporting-a-problem) the model and how it went.
 
 ## 8. FOCUS: compose and focus
 
@@ -286,7 +395,7 @@ Times can be from 0.3 s to 900 s; a BASE typed in F-STOP can be up to 600 s.
 | <img src="images/dev-running.png" width="230" alt="DEV running with REPEAT on"> | <img src="images/dev-stopped.png" width="230" alt="DEV stopped, STOPPED AT 0:22"> |
 | Running, with REPEAT on | Stopped by hand |
 
-1. Choose 1:00, 1:30 or 2:00, or tap SET for any time from 0:30 to 10:00.
+1. Choose 1:00, 1:30 or 2:00, or tap SET for any time from 0:01 to 60:00. The steps of − and + are 1, 5, 10 and 30 s.
 2. Slide the paper into the developer and tap the play button once.
 3. One turn of the clock is the whole time; the large number is what is left. Tap the square to stop early. STOPPED AT then
    shows how long the paper was in.
@@ -305,6 +414,8 @@ and the current round is the last one.
 | Longer, higher beep | A full minute |
 | End signal once | A round is over and the next one has started |
 | End signal three times | The time is over |
+
+A time of up to 30 s has only the end signal. In times over 10 minutes the clock has a long mark every five minutes.
 
 The timer runs on when you go to another tab, and the DEV tab shows the time left. Do not lock the phone: Android may delay
 the beeps while it sleeps.
