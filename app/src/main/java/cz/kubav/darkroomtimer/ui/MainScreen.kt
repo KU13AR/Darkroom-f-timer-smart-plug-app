@@ -92,6 +92,7 @@ import cz.kubav.darkroomtimer.ui.components.LocalWide
 import cz.kubav.darkroomtimer.ui.components.SHORT_SCREEN
 import cz.kubav.darkroomtimer.ui.components.StepButton
 import cz.kubav.darkroomtimer.ui.components.StepSlider
+import cz.kubav.darkroomtimer.ui.components.Triangle
 import cz.kubav.darkroomtimer.ui.components.WIDE_BUTTON_HEIGHT
 import cz.kubav.darkroomtimer.ui.components.WideAction
 import cz.kubav.darkroomtimer.ui.components.WidePanes
@@ -151,6 +152,12 @@ private fun Screens(model: MainViewModel, settings: AppSettings, screen: ScreenS
         Overlay.LEAVE_TEST -> LeaveTestDialog(model, plug)
         Overlay.DEV_TIME -> DevTimePanel(model, settings, screen)
         Overlay.DEV_KEYPAD -> DevKeypad(model, settings)
+        Overlay.NEW_SIZE -> NewSizeScreen(model, settings, screen)
+        Overlay.OLD_TIME -> OldTimeKeypad(model, screen)
+        Overlay.PAPER -> PaperScreen(model, settings, screen)
+        Overlay.PAPER_WIDTH -> PaperWidthKeypad(model, settings)
+        Overlay.PAPER_HEIGHT -> PaperHeightKeypad(model, settings, screen)
+        Overlay.CROP_SIDE -> CropKeypad(model, settings)
     }
     if (plug.phase == Phase.StopFailed) EmergencyOff(model)
 }
@@ -800,16 +807,7 @@ private fun RowScope.Tile(weight: Float, name: String, value: String, enabled: B
             Label(name, fit(13.dp, wide = 17.dp), color = Darkroom.Dim)
             Label(value, fit(18.dp, wide = 24.dp), color = color)
         }
-        // Opens an editor.
-        Canvas(Modifier.align(Alignment.CenterEnd).padding(end = 8.dp).size(13.dp, 9.dp)) {
-            val down = Path().apply {
-                moveTo(0f, 0f)
-                lineTo(size.width, 0f)
-                lineTo(size.width / 2, size.height)
-                close()
-            }
-            drawPath(down, color)
-        }
+        Triangle(color, Modifier.align(Alignment.CenterEnd).padding(end = 8.dp))
     }
 }
 
@@ -1230,7 +1228,7 @@ private fun TimeKeypad(model: MainViewModel, settings: AppSettings) {
     val low = ExposureTiming.MIN_BASE_SECONDS
     val high = ExposureTiming.maxBase(settings.linear)
     DarkroomKeypad(
-        title = if (inPrint && settings.linear) "SET TIME" else "SET BASE TIME",
+        title = if (inPrint && settings.linear) "TIME" else "BASE TIME",
         unit = "s",
         hint = "PREV ${ExposureTiming.formatSeconds(settings.baseSeconds)} s",
         range = "RANGE $low–${high.toInt()} s",
@@ -1241,5 +1239,6 @@ private fun TimeKeypad(model: MainViewModel, settings: AppSettings) {
         },
         onConfirm = { model.setTime(it.toDouble()) },
         onDismiss = model::close,
+        more = "NEW PRINT\nSIZE" to model::openNewSize,
     )
 }

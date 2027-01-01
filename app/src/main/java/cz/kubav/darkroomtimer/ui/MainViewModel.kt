@@ -8,6 +8,10 @@ import cz.kubav.darkroomtimer.core.ClockTime
 import cz.kubav.darkroomtimer.core.Diagnostics
 import cz.kubav.darkroomtimer.core.ExposureTiming
 import cz.kubav.darkroomtimer.core.FStop
+import cz.kubav.darkroomtimer.core.LengthUnit
+import cz.kubav.darkroomtimer.core.Negative
+import cz.kubav.darkroomtimer.core.NewSize
+import cz.kubav.darkroomtimer.core.PrintSize
 import cz.kubav.darkroomtimer.core.StopStep
 import cz.kubav.darkroomtimer.core.StripSetup
 import cz.kubav.darkroomtimer.core.StripTest
@@ -29,7 +33,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
-enum class Overlay { NONE, SETTINGS, BASE, TIME_KEYPAD, STRIP_SETUP, STRIP_STEP, LEAVE_TEST, DEV_TIME, DEV_KEYPAD }
+enum class Overlay {
+    NONE, SETTINGS, BASE, TIME_KEYPAD, STRIP_SETUP, STRIP_STEP, LEAVE_TEST, DEV_TIME, DEV_KEYPAD,
+    NEW_SIZE, OLD_TIME, PAPER, PAPER_WIDTH, PAPER_HEIGHT, CROP_SIDE,
+}
 
 sealed interface PlugSearch {
     data object Running : PlugSearch
@@ -49,6 +56,12 @@ data class ScreenState(
     /** Where the user wants to go while a test is running. */
     val leaveTo: Tab? = null,
     val limitNotice: String? = null,
+    /** Kept while the app runs, so CANCEL loses nothing. */
+    val newSize: NewSize = NewSize(),
+    /** The paper list is open for the old print, not for the new one. */
+    val paperOfOld: Boolean = false,
+    /** Entered, while the height is still missing. */
+    val paperWidth: Double = 0.0,
 )
 
 class MainViewModel(private val container: AppContainer) : ViewModel() {
@@ -265,6 +278,89 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     // endregion
+    // region NEW PRINT SIZE
+
+    /** From the time keypad. Starts with the time that is set, not with a half-typed one. */
+    fun openNewSize() {
+        val s = settings.value ?: return
+        if (!editable) return
+        val seconds = if (s.tab == Tab.PRINT) targetSeconds(s, _screen.value) else s.baseSeconds
+        setScreen { it.copy(newSize = it.newSize.copy(oldSeconds = seconds, negative = s.newSize.negative)) }
+        open(Overlay.NEW_SIZE)
+    }
+
+    fun setOldTime(seconds: Double) {
+        setScreen { it.copy(newSize = it.newSize.copy(oldSeconds = seconds)) }
+        close()
+    }
+
+    fun selectNegative(negative: Negative) {
+        setScreen { it.copy(newSize = it.newSize.copy(negative = negative)) }
+        edit { it.copy(newSize = it.newSize.copy(negative = negative)) }
+    }
+
+    fun stepAperture(ofOld: Boolean, direction: Int) =
+        setScreen { it.copy(newSize = it.newSize.withAperture(ofOld, direction)) }
+
+    /** The list opens with the unit of the paper it is about. */
+    fun openPapers(ofOld: Boolean) {
+        selectUnit(_screen.value.newSize.size(ofOld).unit)
+        setScreen { it.copy(paperOfOld = ofOld) }
+        open(Overlay.PAPER)
+    }
+
+    /** Changes the list, not the paper already chosen. */
+    fun selectUnit(unit: LengthUnit) = edit { it.copy(newSize = it.newSize.copy(unit = unit)) }
+
+    fun selectPaper(size: PrintSize) = setScreen { it.copy(newSize = it.newSize.withSize(it.paperOfOld, size)) }
+
+    /** The first tap takes the remembered size, the next one edits it. */
+    fun ownPaper() {
+        val memory = settings.value?.newSize ?: return
+        val own = memory.own(memory.unit)
+        if (own != null && _screen.value.newSize.size(_screen.value.paperOfOld) != own) {
+            selectPaper(own)
+        } else {
+            open(Overlay.PAPER_WIDTH)
+        }
+    }
+
+    fun setPaperWidth(width: Double) {
+        setScreen { it.copy(paperWidth = width) }
+        open(Overlay.PAPER_HEIGHT)
+    }
+
+    fun setPaperHeight(height: Double) {
+        val memory = settings.value?.newSize ?: return
+        val own = PrintSize.Paper(memory.unit, _screen.value.paperWidth, height)
+        edit { it.copy(newSize = it.newSize.withOwn(own)) }
+        selectPaper(own)
+        close()
+    }
+
+    fun setCrop(longSide: Double) {
+        val memory = settings.value?.newSize ?: return
+        selectPaper(PrintSize.Crop(memory.unit, longSide))
+        close()
+    }
+
+    /** DONE sits over USE: the second tap of a double tap must not change BASE. */
+    fun donePaper() {
+        if (now() >= startLockedUntil) close()
+    }
+
+    /** The estimate becomes BASE, without an offset. Back to PRINT or to the BASE panel of TEST. */
+    fun useNewSize() {
+        val s = settings.value ?: return
+        val size = _screen.value.newSize
+        if (!editable || now() < startLockedUntil || size.problem(s.linear) != null) return
+        lockStart()
+        edit { it.copy(baseSeconds = ExposureTiming.round2(size.seconds)) }
+        val back = if (s.tab == Tab.TEST_STRIP) Overlay.BASE else Overlay.NONE
+        setScreen { it.copy(offsetUnits = 0, overlay = back) }
+    }
+
+    // endregion
     // region Test strip
 
     fun editStrip(change: (StripSetup) -> StripSetup) = edit { it.copy(strip = change(it.strip)) }
@@ -368,6 +464,10 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         val back = when {
             overlay == Overlay.DEV_KEYPAD -> Overlay.DEV_TIME
             overlay == Overlay.STRIP_STEP -> Overlay.STRIP_SETUP
+            overlay == Overlay.NEW_SIZE -> Overlay.TIME_KEYPAD
+            overlay == Overlay.OLD_TIME || overlay == Overlay.PAPER -> Overlay.NEW_SIZE
+            overlay == Overlay.PAPER_WIDTH || overlay == Overlay.PAPER_HEIGHT -> Overlay.PAPER
+            overlay == Overlay.CROP_SIDE -> Overlay.PAPER
             overlay == Overlay.TIME_KEYPAD && settings.value?.tab == Tab.TEST_STRIP -> Overlay.BASE
             else -> Overlay.NONE
         }

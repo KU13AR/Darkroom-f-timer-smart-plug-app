@@ -2,7 +2,7 @@
 
 [English](GUIDE.md) | **Čeština**
 
-Pro verzi 0.5.1-beta. Snímky ukazují aplikaci se simulovanou zásuvkou, její název a adresa jsou proto jen příklad.
+Pro verzi 0.6.0-beta. Snímky ukazují aplikaci se simulovanou zásuvkou, její název a adresa jsou proto jen příklad.
 
 Aplikace je anglicky. Názvy tlačítek a hlášení proto příručka nechává tak, jak je uvidíte na displeji, a vysvětluje je. Nejčastější
 výrazy najdete ve [slovníčku](#slovníček).
@@ -18,7 +18,7 @@ výrazy najdete ve [slovníčku](#slovníček).
 7. [Obrazovka v kostce](#7-obrazovka-v-kostce), také na [tabletu](#tablety)
 8. [FOCUS: kompozice a ostření](#8-focus-kompozice-a-ostření)
 9. [TEST: zkušební proužky](#9-test-zkušební-proužky)
-10. [PRINT: expozice fotky](#10-print-expozice-fotky)
+10. [PRINT: expozice fotky](#10-print-expozice-fotky), také [v jiné velikosti](#new-print-size-fotka-v-jiné-velikosti)
 11. [DEV: čas ve vývojce](#11-dev-čas-ve-vývojce)
 12. [Celé zvětšování krok za krokem](#12-celé-zvětšování-krok-za-krokem)
 13. [Všechna nastavení](#13-všechna-nastavení)
@@ -36,6 +36,8 @@ výrazy najdete ve [slovníčku](#slovníček).
 | F-STOP / LINEAR | Kroky v clonách / v sekundách |
 | OFFSET | Posun od základního času |
 | STRIP | Zkušební proužek |
+| NEW PRINT SIZE | Nová velikost fotky |
+| CROP | Výřez |
 | SET, DONE | Potvrdit hodnotu, hotovo |
 | CLOSE, CANCEL | Zavřít, zrušit |
 
@@ -397,6 +399,42 @@ a opakují i při jiné velikosti. Posun může být až 5 clon na obě strany.
 Čas může být od 0,3 do 900 s, BASE zadané ve F-STOP nejvýš 600 s.
 
 **4 s COUNT-IN** v SETTINGS přidá čtyři pípnutí před rozsvícením, abyste si stihli připravit ruce na nadržování.
+
+### NEW PRINT SIZE: fotka v jiné velikosti
+
+| | | |
+|---|---|---|
+| <img src="images/new-size.png" width="230" alt="NEW PRINT SIZE se starou a novou fotkou"> | <img src="images/new-size-paper.png" width="230" alt="Seznam papírů v cm s tlačítky SET a CROP"> | <img src="images/new-size-crop.png" width="230" alt="Klávesnice pro delší stranu celého obrazu"> |
+| Nový čas | Výběr papíru | Výřez |
+
+Máte dobrou fotku a chcete ji větší, menší nebo s jinou clonou. NEW PRINT SIZE odhadne nový čas.
+
+1. V PRINT klepněte na BASE ... EDIT (v LINEAR je to ENTER TIME), v TEST na BASE a ENTER TIME. Potom vlevo nahoře na **NEW PRINT SIZE**.
+2. Zkontrolujte **OLD TIME**, tedy čas staré fotky. Je tam právě nastavený čas, klepnutím zadáte jiný.
+3. Vyberte **NEGATIVE**, formát negativu.
+4. Klepněte na papír u **OLD PRINT** (stará fotka) a **NEW PRINT** (nová fotka) a vyberte velikosti. CM a IN přepínají seznam.
+5. Tlačítky − a + nastavte clony objektivu. Nová se mění se starou, dokud ji nezměníte sami. Stejná clona u obou čas nemění, takže je
+   můžete nechat být.
+6. Klepněte na **USE ... AS BASE**. Čas se stane základním a OFFSET bude 0. Lampa se nerozsvítí.
+7. **Udělejte nový zkušební proužek.** Výsledek je odhad a větší fotka často potřebuje i jiný kontrast.
+
+Ohnisko objektivu není potřeba: při stejné velikosti a stejném clonovém čísle čas skoro nemění.
+
+**Jiná velikost papíru.** Klepněte na SET a zadejte šířku (PAPER WIDTH) a výšku (PAPER HEIGHT). Aplikace si pamatuje jeden rozměr v cm a
+jeden v palcích. První klepnutí ho vybere, další ho změní.
+
+**CROP: na papíře je jen výřez.** Zvětšovák pořád promítá celý negativ, takže čas závisí na velikosti celého obrazu, ne na papíru.
+
+1. Ve FOCUS rozsviťte a nastavte výřez.
+2. Změřte delší stranu **celého** promítnutého obrazu, i to, co je mimo papír. Zhasněte.
+3. V NEW PRINT SIZE otevřete papír, klepněte na CROP a zadejte ji.
+
+Když se delší strana nevejde na desku, změřte kratší a u kinofilmu ji vynásobte 1,5. CROP nepotřebujete, když je na obou fotkách stejná část
+negativu: stačí vybrat papíry. A když jen vyměníte papír a hlavou zvětšováku nehnete, čas zůstane stejný.
+
+U kondenzorového zvětšováku a u časů nad minutu může být odhad méně přesný. Jak se počítá: [NEW-SIZE.md](NEW-SIZE.md) (anglicky).
+
+<img src="images/tablet-new-size.png" width="400" alt="NEW PRINT SIZE na tabletu na šířku">
 
 ## 11. DEV: čas ve vývojce
 

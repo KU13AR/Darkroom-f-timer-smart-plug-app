@@ -13,6 +13,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import cz.kubav.darkroomtimer.core.ClockTime
+import cz.kubav.darkroomtimer.core.NewSizeMemory
 import cz.kubav.darkroomtimer.core.SeenPlug
 import cz.kubav.darkroomtimer.core.StopFailure
 import cz.kubav.darkroomtimer.core.StopStep
@@ -47,6 +48,7 @@ data class AppSettings(
     val step: StopStep = StopStep.HALF,
     val devSeconds: Int = 60,
     val devRepeat: Boolean = false,
+    val newSize: NewSizeMemory = NewSizeMemory(),
     /** For the diagnostics while the plug is offline. */
     val seenPlug: SeenPlug? = null,
     /** The last few STOP FAILED screens, oldest first. */
@@ -90,6 +92,7 @@ class SettingsRepository(context: Context) {
             devSeconds = p[DEV_SECONDS]?.takeIf { it in ClockTime.MIN_SECONDS..ClockTime.MAX_SECONDS }
                 ?: d.devSeconds,
             devRepeat = p[DEV_REPEAT] ?: d.devRepeat,
+            newSize = p[NEW_SIZE]?.let(NewSizeMemory::decode) ?: d.newSize,
             seenPlug = p[PLUG_SEEN]?.let { SeenPlug(p[PLUG_MODEL], p[PLUG_FIRMWARE], it) },
             stopFailures = p[STOP_FAILURES]?.let(StopFailure::decode) ?: d.stopFailures,
         )
@@ -127,6 +130,7 @@ class SettingsRepository(context: Context) {
         this[STEP] = s.step.name
         this[DEV_SECONDS] = s.devSeconds
         this[DEV_REPEAT] = s.devRepeat
+        this[NEW_SIZE] = s.newSize.encode()
         put(PLUG_SEEN, s.seenPlug?.lastSeenMs)
         put(PLUG_MODEL, s.seenPlug?.model)
         put(PLUG_FIRMWARE, s.seenPlug?.firmware)
@@ -170,6 +174,7 @@ class SettingsRepository(context: Context) {
         val STEP = stringPreferencesKey("step")
         val DEV_SECONDS = intPreferencesKey("dev_seconds")
         val DEV_REPEAT = booleanPreferencesKey("dev_repeat")
+        val NEW_SIZE = stringPreferencesKey("new_size")
         val PLUG_SEEN = longPreferencesKey("plug_seen_ms")
         val PLUG_MODEL = stringPreferencesKey("plug_model")
         val PLUG_FIRMWARE = stringPreferencesKey("plug_firmware")

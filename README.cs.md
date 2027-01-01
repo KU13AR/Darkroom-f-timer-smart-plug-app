@@ -8,7 +8,7 @@ přes chytrou zásuvku Shelly Gen2+ po místní Wi-Fi: bez internetu, cloudu, ú
 
 Aplikace je anglicky. Všechna tlačítka a hlášení vysvětluje česká příručka.
 
-**Betaverze (0.5.1).** Byla vyzkoušená se skutečnou zásuvkou a lampou, ale ještě ne při celém zvětšování s papírem. Nejdřív si ji
+**Betaverze (0.6.0).** Byla vyzkoušená se skutečnou zásuvkou a lampou, ale ještě ne při celém zvětšování s papírem. Nejdřív si ji
 zkuste se SIMULATED PLUG (simulovanou zásuvkou). Než se na ni spolehnete, ověřte si svou zásuvku bez papíru.
 
 **[Příručka se snímky](docs/GUIDE.cs.md)**: zapojení, postupy krok za krokem, všechna nastavení a hlášení.
@@ -28,6 +28,8 @@ Na tabletu na šířku je vlevo čas a jedno velmi velké tlačítko, vpravo je 
 **Zvětšovák**
 - **FOCUS:** světlo pro kompozici a ostření. Zhasne samo po nastavené době a také při odchodu z obrazovky.
 - **PRINT:** časy od 0,3 do 900 s, v sekundách nebo v clonách (1, ½, ⅓, ¼, ⅛), s posunem až ±5 clon od základního času.
+- **NEW PRINT SIZE:** odhadne nový čas, když změníte velikost fotky nebo clonu. Pro kinofilm a střední formát, papíry v cm i palcích,
+  také pro výřez.
 - **TEST:** 2 až 10 zkušebních proužků v clonách nebo sekundách, sčítaných nebo samostatných. Aplikace říká, který proužek
   zakrýt.
   - V sekundách se krok může rovnat základnímu času. Každý START pak dá stejnou expozici jako klasické hodiny.
@@ -60,7 +62,8 @@ V plánu: nadržování a dosvěcování (dodge and burn), split-grade.
 
 | Verze | Datum | APK | Změny |
 |---|---|---|---|
-| **0.5.1-beta** | 2026-12-31 | [RedStop-0.5.1-beta.apk](https://github.com/KU13AR/RedStop/releases/download/v0.5.1-beta/RedStop-0.5.1-beta.apk) | [Co je nového (anglicky)](CHANGELOG.md#051-beta-2026-12-31), včetně tabletového rozložení z 0.5.0 |
+| **0.6.0-beta** | 2027-01-01 | [RedStop-0.6.0-beta.apk](https://github.com/KU13AR/RedStop/releases/download/v0.6.0-beta/RedStop-0.6.0-beta.apk) | [Co je nového (anglicky)](CHANGELOG.md#060-beta-2027-01-01): NEW PRINT SIZE |
+| 0.5.1-beta | 2026-12-31 | [RedStop-0.5.1-beta.apk](https://github.com/KU13AR/RedStop/releases/download/v0.5.1-beta/RedStop-0.5.1-beta.apk) | [Co je nového (anglicky)](CHANGELOG.md#051-beta-2026-12-31), včetně tabletového rozložení z 0.5.0 |
 | 0.4.1-beta | 2026-12-31 | [RedStop-0.4.1-beta.apk](https://github.com/KU13AR/RedStop/releases/download/v0.4.1-beta/RedStop-0.4.1-beta.apk) | [Co je nového (anglicky)](CHANGELOG.md#041-beta-2026-12-31) |
 
 Všechny verze jsou v [Releases](https://github.com/KU13AR/RedStop/releases). Jak soubor nainstalovat:

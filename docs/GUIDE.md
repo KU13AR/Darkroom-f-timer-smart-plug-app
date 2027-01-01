@@ -2,7 +2,7 @@
 
 **English** | [Čeština](GUIDE.cs.md)
 
-For version 0.5.1-beta. The screenshots show the app running against a simulated plug, so the plug name and
+For version 0.6.0-beta. The screenshots show the app running against a simulated plug, so the plug name and
 address in them are only examples.
 
 **Contents**
@@ -16,7 +16,7 @@ address in them are only examples.
 7. [The screen at a glance](#7-the-screen-at-a-glance), also on [tablets](#tablets)
 8. [FOCUS: compose and focus](#8-focus-compose-and-focus)
 9. [TEST: make a test strip](#9-test-make-a-test-strip)
-10. [PRINT: expose the print](#10-print-expose-the-print)
+10. [PRINT: expose the print](#10-print-expose-the-print), also [at another size](#new-print-size-a-print-of-another-size)
 11. [DEV: time the developer](#11-dev-time-the-developer)
 12. [A whole session, step by step](#12-a-whole-session-step-by-step)
 13. [All settings](#13-all-settings)
@@ -387,6 +387,44 @@ This makes changes easy to note and to repeat at another size. The offset can be
 Times can be from 0.3 s to 900 s; a BASE typed in F-STOP can be up to 600 s.
 
 **4 s COUNT-IN** in SETTINGS gives you four beeps before the lamp goes on, so you can get your hands ready for dodging.
+
+### NEW PRINT SIZE: a print of another size
+
+| | | |
+|---|---|---|
+| <img src="images/new-size.png" width="230" alt="NEW PRINT SIZE with the old and the new print"> | <img src="images/new-size-paper.png" width="230" alt="List of papers in cm with SET and CROP"> | <img src="images/new-size-crop.png" width="230" alt="Keypad for the long side of the whole image"> |
+| The new time | Choosing the paper | A crop |
+
+You have a good print and want it larger or smaller, or with another aperture. NEW PRINT SIZE estimates the new time.
+
+1. In PRINT tap BASE ... EDIT (in LINEAR it is ENTER TIME), in TEST tap BASE and ENTER TIME. Then tap **NEW PRINT SIZE** at the top left.
+2. Check **OLD TIME**. It is the time set now; tap it to type the time of an older print.
+3. Choose the **NEGATIVE**.
+4. Tap the paper under **OLD PRINT** and under **NEW PRINT** and choose the sizes. CM and IN change the list.
+5. Set the apertures with − and +. The new one follows the old one until you change it. The same aperture in both does not change the
+   time, so you can leave them alone.
+6. Tap **USE ... AS BASE**. The time becomes BASE with OFFSET 0. The lamp does not go on.
+7. **Make a new test strip.** The result is an estimate, and a larger print often needs another contrast as well.
+
+The focal length of the lens is not needed: at the same size and the same f-number it hardly changes the time.
+
+**Another paper size.** Tap SET and enter the width and the height. The app remembers one size in cm and one in inches. The first tap on it
+chooses it, the next one changes it.
+
+**CROP: only a part of the negative is on the paper.** The enlarger still projects the whole negative, so the time depends on how large
+that is, not on the paper.
+
+1. In FOCUS turn the light on and frame the picture.
+2. Measure the long side of the **whole** projected image, also the part outside the paper. Turn the light off.
+3. In NEW PRINT SIZE open the paper, tap CROP and enter it.
+
+If the long side does not fit on the baseboard, measure the short one; for 35 mm multiply it by 1.5. You do not need CROP when both prints
+show the same part of the negative: choosing the papers is close enough. If you only change the paper and do not move the enlarger head, the
+time stays the same.
+
+With a condenser enlarger and with times over a minute the estimate can be further off. How it is calculated: [NEW-SIZE.md](NEW-SIZE.md).
+
+<img src="images/tablet-new-size.png" width="400" alt="NEW PRINT SIZE on a tablet in landscape">
 
 ## 11. DEV: time the developer
 

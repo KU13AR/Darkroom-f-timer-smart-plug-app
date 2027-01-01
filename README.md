@@ -5,7 +5,7 @@
 An offline f-stop enlarger timer for Android phones and tablets. It switches the enlarger through a Shelly Gen2+ smart plug
 over local Wi-Fi: no internet, no cloud, no account, no ads. The whole app is pure red on black.
 
-**Beta (0.5.1).** It was tested with a real plug and a lamp, but not yet in a whole printing session with paper. Try it with SIMULATED PLUG first, and check your own plug without paper before you rely on it.
+**Beta (0.6.0).** It was tested with a real plug and a lamp, but not yet in a whole printing session with paper. Try it with SIMULATED PLUG first, and check your own plug without paper before you rely on it.
 
 **[User guide with screenshots](docs/GUIDE.md)**: setup, step-by-step procedures, all settings and messages.
 
@@ -25,6 +25,8 @@ On a tablet in landscape the time and one very large button are on the left, eve
 - **FOCUS:** light for composing and focusing. It goes off by itself after a set time, and when you leave the screen.
 - **PRINT:** times from 0.3 to 900 s, in seconds or in stops (1, ½, ⅓, ¼, ⅛), with an offset of up to ±5 stops from the
   base time.
+- **NEW PRINT SIZE:** estimates the new time when you change the size of the print or the aperture, for 35 mm and medium format, with
+  papers in cm and inches, also for a crop.
 - **TEST:** strips in stops or in seconds, 2 to 10 of them, cumulative or separate. The app says which strip to cover.
   - In seconds the step can equal the base time: every START then gives the same exposure, like a classic timer.
   - MANUAL waits for START before every strip. AUTO runs all of them, with a dark pause of 3 to 30 s for moving the card.
@@ -56,7 +58,8 @@ Planned: dodge and burn, split-grade.
 
 | Version | Date | APK | Changes |
 |---|---|---|---|
-| **0.5.1-beta** | 2026-12-31 | [RedStop-0.5.1-beta.apk](https://github.com/KU13AR/RedStop/releases/download/v0.5.1-beta/RedStop-0.5.1-beta.apk) | [What is new](CHANGELOG.md#051-beta-2026-12-31), with the tablet layout of 0.5.0 |
+| **0.6.0-beta** | 2027-01-01 | [RedStop-0.6.0-beta.apk](https://github.com/KU13AR/RedStop/releases/download/v0.6.0-beta/RedStop-0.6.0-beta.apk) | [What is new](CHANGELOG.md#060-beta-2027-01-01): NEW PRINT SIZE |
+| 0.5.1-beta | 2026-12-31 | [RedStop-0.5.1-beta.apk](https://github.com/KU13AR/RedStop/releases/download/v0.5.1-beta/RedStop-0.5.1-beta.apk) | [What is new](CHANGELOG.md#051-beta-2026-12-31), with the tablet layout of 0.5.0 |
 | 0.4.1-beta | 2026-12-31 | [RedStop-0.4.1-beta.apk](https://github.com/KU13AR/RedStop/releases/download/v0.4.1-beta/RedStop-0.4.1-beta.apk) | [What is new](CHANGELOG.md#041-beta-2026-12-31) |
 
 All versions are in [Releases](https://github.com/KU13AR/RedStop/releases). How to install the file:

@@ -1,5 +1,6 @@
 package cz.kubav.darkroomtimer.ui.components
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -10,6 +11,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
@@ -23,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -71,6 +74,8 @@ fun DarkroomButton(
     outline: Color = Darkroom.Dim,
     outlineWidth: Dp = 1.5.dp,
     textColor: Color = Darkroom.Red,
+    maxLines: Int = 1,
+    opens: Boolean = false,
 ) {
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
@@ -98,7 +103,25 @@ fun DarkroomButton(
             ),
         contentAlignment = Alignment.Center,
     ) {
-        Label(text, textSize, color = content, align = TextAlign.Center)
+        Label(
+            text, textSize, if (opens) Modifier.padding(end = 18.dp) else Modifier,
+            color = content, align = TextAlign.Center, maxLines = maxLines,
+        )
+        if (opens) Triangle(content, Modifier.align(Alignment.CenterEnd).padding(end = 8.dp))
+    }
+}
+
+/** Marks a button that opens another screen. */
+@Composable
+fun Triangle(color: Color, modifier: Modifier) {
+    Canvas(modifier.size(13.dp, 9.dp)) {
+        val down = Path().apply {
+            moveTo(0f, 0f)
+            lineTo(size.width, 0f)
+            lineTo(size.width / 2, size.height)
+            close()
+        }
+        drawPath(down, color)
     }
 }
 
@@ -111,9 +134,10 @@ fun ActionButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     outlineWidth: Dp = 3.dp,
+    maxLines: Int = 1,
 ) = DarkroomButton(
     text, textSize, onClick, modifier,
-    enabled = enabled, outline = Darkroom.Red, outlineWidth = outlineWidth,
+    enabled = enabled, outline = Darkroom.Red, outlineWidth = outlineWidth, maxLines = maxLines,
 )
 
 /** True below [SHORT_SCREEN], as on older 16:9 phones: controls shrink so that the time stays readable. */

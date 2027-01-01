@@ -299,7 +299,7 @@ internal fun DevTimePanel(model: MainViewModel, settings: AppSettings, screen: S
 internal fun DevKeypad(model: MainViewModel, settings: AppSettings) {
     val range = "${ClockTime.format(ClockTime.MIN_SECONDS)}–${ClockTime.format(ClockTime.MAX_SECONDS)}"
     DarkroomKeypad(
-        title = "SET MIN:SEC",
+        title = "MIN:SEC",
         unit = "",
         hint = "PREV ${ClockTime.format(settings.devSeconds)} · $range",
         maxLength = 4,

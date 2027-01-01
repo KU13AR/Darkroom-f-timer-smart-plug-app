@@ -3,6 +3,19 @@
 What changed in every version, newest first. The APK files are in
 [Releases](https://github.com/KU13AR/RedStop/releases).
 
+## 0.6.0-beta (2027-01-01)
+
+**New**
+- NEW PRINT SIZE estimates the time of a print of another size or with another aperture. Open it from the keypad for the time, in PRINT and
+  in TEST. It knows 35 mm, 6×4.5, 6×6, 6×7 and 6×9 negatives and the usual papers in cm and inches, takes your own paper size, and
+  counts a crop. The result becomes BASE with one tap. It is an estimate: make a test strip.
+
+**Changed**
+- The titles of the keypads are shorter: BASE TIME, TIME and MIN:SEC.
+
+**Checked**
+- With unit tests, and in an emulator with Android 17 as a phone and as a tablet. Not yet with a real print.
+
 ## 0.5.1-beta (2026-12-31)
 
 **New**

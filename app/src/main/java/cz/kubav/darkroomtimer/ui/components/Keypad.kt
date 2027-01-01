@@ -29,6 +29,7 @@ import cz.kubav.darkroomtimer.ui.theme.Darkroom
 /**
  * The only way to type anything. [hint] shows the previous value and the allowed range; with
  * [range] both get a larger line of their own.
+ * [more] is a button at the top left that opens another screen, its name has two lines; [hintLines] shows a longer hint smaller.
  * SET stays disabled until [isValid]; it repeats the value it is about to store.
  */
 @Composable
@@ -44,6 +45,8 @@ fun DarkroomKeypad(
     signed: Boolean = false,
     range: String? = null,
     maxPoints: Int = 1,
+    more: Pair<String, () -> Unit>? = null,
+    hintLines: Int = 1,
     format: (String) -> String = { it.replace('-', '−') },
 ) {
     var text by remember { mutableStateOf(initial) }
@@ -64,8 +67,26 @@ fun DarkroomKeypad(
     val rows = listOf("123", "456", "789").map { row -> row.map { it.toString() } }
         .plusElement(listOf(corner, "0", "DEL"))
     val display: @Composable ColumnScope.() -> Unit = {
-        Box(Modifier.fillMaxWidth().height(56.dp), contentAlignment = Alignment.Center) {
-            Label(title, fit(20.dp, wide = 26.dp), color = Darkroom.Dim)
+        val moreWidth = fit(132.dp, wide = 190.dp)
+        BoxWithConstraints(Modifier.fillMaxWidth().height(if (more != null) fit(56.dp, wide = 80.dp) else 56.dp), contentAlignment = Alignment.Center) {
+            // Centred in the row, or between the buttons when it would touch one.
+            val size = fit(20.dp, wide = 26.dp)
+            val width = size * 0.64f * title.length
+            val left = if (more != null) moreWidth + 8.dp else 0.dp
+            val centred = more == null && width <= maxWidth - 176.dp
+            val room = maxWidth - left - 88.dp
+            Box(
+                if (centred) Modifier else Modifier.fillMaxWidth().padding(start = left, end = 88.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Label(title, if (centred) size else min(size, room / (0.64f * title.length)), color = Darkroom.Dim)
+            }
+            more?.let { (name, open) ->
+                DarkroomButton(
+                    name, fit(18.dp, wide = 26.dp), open,
+                    Modifier.align(Alignment.CenterStart).width(moreWidth).fillMaxHeight(), maxLines = 2, opens = true,
+                )
+            }
             DarkroomButton(
                 "CLR", 16.dp, { text = "" },
                 Modifier.align(Alignment.CenterEnd).width(80.dp).height(48.dp),
@@ -73,10 +94,11 @@ fun DarkroomKeypad(
         }
         BoxWithConstraints(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
             val chars = maxOf(shown.length, 4)
-            val size = min(maxHeight * 0.75f, maxWidth / (0.58f * chars + 0.35f))
+            val long = unit == "cm" || unit == "in"
+            val size = min(maxHeight * 0.75f, maxWidth / (0.58f * chars + if (long) 0.6f else 0.35f))
             Row {
                 Label(shown.ifEmpty { "–" }, size, Modifier.alignByBaseline())
-                if (unit == "s") {
+                if (unit == "s" || long) {
                     Label(unit, size * 0.4f, Modifier.alignByBaseline().padding(start = 6.dp))
                 }
             }
@@ -88,7 +110,8 @@ fun DarkroomKeypad(
             Label(hint, fit(16.dp, wide = 24.dp), Modifier.fillMaxWidth(), rangeColor, TextAlign.Center)
         } else {
             Column {
-                Label(hint, fit(32.dp, 24.dp, 46.dp), Modifier.fillMaxWidth(), align = TextAlign.Center)
+                val hintSize = if (hintLines > 1) fit(21.dp, 18.dp, 32.dp) else fit(32.dp, 24.dp, 46.dp)
+                Label(hint, hintSize, Modifier.fillMaxWidth(), align = TextAlign.Center, maxLines = hintLines)
                 Label(range, fit(24.dp, 18.dp, 34.dp), Modifier.fillMaxWidth(), rangeColor, TextAlign.Center)
             }
         }
